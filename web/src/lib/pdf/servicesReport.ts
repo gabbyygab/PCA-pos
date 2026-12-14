@@ -11,11 +11,12 @@ import {
 } from './doc'
 import { emptyNote, houseTable, tableEndY } from './table'
 import { pdfPeso } from './text'
-import type { ServiceTicket } from '@/lib/queries/services'
+import { summarizeFree, type ServiceTicket } from '@/lib/queries/services'
 import {
   PAYMENT_LABELS,
   SERVICE_STATUS_LABELS,
   VEHICLE_CLASS_LABELS,
+  isFreePayment,
   vehicleLabel,
   type PaymentMethod,
 } from '@shared/lib/domain'
@@ -72,9 +73,14 @@ export function buildServicesReport(
   // Counted off the lines rather than the headers: a ticket is a car, but the
   // question this sheet answers is about the work on it.
   const lines = tickets.flatMap((t) => t.items)
-  const done = lines.filter((l) => l.status === 'done')
-  const pending = lines.filter((l) => l.status === 'pending')
-  const refunded = lines.filter((l) => l.status === 'refunded')
+  // The money tiles leave free cars out: nothing was, or will be, collected.
+  const paidLines = tickets
+    .filter((t) => !isFreePayment(t.payment_method))
+    .flatMap((t) => t.items)
+  const done = paidLines.filter((l) => l.status === 'done')
+  const pending = paidLines.filter((l) => l.status === 'pending')
+  const refunded = paidLines.filter((l) => l.status === 'refunded')
+  const free = summarizeFree(tickets)
 
   const sum = (rows: typeof lines) =>
     rows.reduce((total, l) => total + l.net_total_centavos, 0)
@@ -88,6 +94,14 @@ export function buildServicesReport(
     { label: 'In progress', value: pdfPeso(sum(pending)) },
     { label: 'Refunded', value: pdfPeso(sum(refunded)) },
   ])
+
+  // A row of their own, and only when there is something to say.
+  if (free.cars > 0) {
+    y = statRow(doc, y + 3, [
+      { label: 'Free cars', value: String(free.cars) },
+      { label: 'Free work, not collected', value: pdfPeso(free.valueCentavos) },
+    ])
+  }
 
   if (tickets.length === 0) {
     y = sectionTitle(doc, y + 12, 'Vehicles', span)
@@ -111,6 +125,7 @@ export function buildServicesReport(
   for (const ticket of tickets) {
     const voided = ticket.voided_at !== null
     const vehicle = vehicleLabel(ticket.vehicle_note, ticket.plate_number)
+    const isFree = isFreePayment(ticket.payment_method)
 
     const heading = [
       `#${ticket.receipt_no}`,
@@ -123,7 +138,7 @@ export function buildServicesReport(
         hour: 'numeric',
         minute: '2-digit',
       }),
-      PAYMENT_LABELS[ticket.payment_method],
+      isFree ? 'FREE — no charge' : PAYMENT_LABELS[ticket.payment_method],
       voided ? 'VOIDED' : null,
     ]
       .filter(Boolean)
@@ -132,7 +147,9 @@ export function buildServicesReport(
     houseTable(doc, {
       meta,
       startY: y,
-      head: [[heading, '', '', '', pdfPeso(ticket.total_centavos)]],
+      head: [
+        [heading, '', '', '', `${isFree ? 'Worth ' : ''}${pdfPeso(ticket.total_centavos)}`],
+      ],
       body: ticket.items.map((line) => [
         line.service_name,
         SERVICE_STATUS_LABELS[line.status],
@@ -142,7 +159,8 @@ export function buildServicesReport(
         // status column beside it is what says whether it counted.
         pdfPeso(line.net_total_centavos),
       ]),
-      accentColumns: [4],
+      // Red marks money earned in cash terms; a free car collected none.
+      accentColumns: isFree ? [] : [4],
       columnStyles: {
         0: { cellWidth: 'auto', fontStyle: 'bold' },
         1: { cellWidth: 24, textColor: MUTED, fontSize: 7.5 },

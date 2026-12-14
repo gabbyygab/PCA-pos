@@ -29,6 +29,7 @@ import {
 import { boardHead, boardLabel, colors, radius, space, TAP } from '@/theme'
 import { formatPeso } from '@shared/lib/currency'
 import {
+  isFreePayment,
   SERVICE_STATUS_LABELS,
   VEHICLE_CLASS_LABELS,
   vehicleLabel,
@@ -93,6 +94,23 @@ export function ServicesScreen() {
       pending: all.filter((i) => i.status === 'pending').length,
       done: all.filter((i) => i.status === 'done').length,
       refunded: all.filter((i) => i.status === 'refunded').length,
+    }
+  }, [data])
+
+  /* Off `data`, not `tickets`: the day's figure must not move with a search or
+     a status filter. Value is `effective`, so only finished work counts. */
+  const freeToday = useMemo(() => {
+    const cars = (data ?? []).filter(
+      (t) =>
+        t.voided_at === null &&
+        isFreePayment(t.payment_method) &&
+        t.items.some((i) => i.status !== 'refunded')
+    )
+    return {
+      count: cars.length,
+      valueCentavos: cars
+        .flatMap((t) => t.items)
+        .reduce((sum, i) => sum + i.effective_total_centavos, 0),
     }
   }, [data])
 
@@ -211,6 +229,17 @@ export function ServicesScreen() {
         />
       </ScrollView>
 
+      {freeToday.count > 0 ? (
+        <View style={styles.freeBar}>
+          <Text style={[boardLabel, styles.freeBarTitle]}>
+            {freeToday.count} free car{freeToday.count === 1 ? '' : 's'} today
+          </Text>
+          <Text style={styles.freeBarText}>
+            {formatPeso(freeToday.valueCentavos)} worth of done work · not collected
+          </Text>
+        </View>
+      ) : null}
+
       {error ? (
         <Pressable onPress={() => setError(null)} style={styles.errorBar}>
           <Text style={styles.errorText}>{error}</Text>
@@ -289,7 +318,9 @@ export function ServicesScreen() {
         title={refunding ? `Refund ${refunding.line.service_name}?` : ''}
         message={
           refunding
-            ? `${formatPeso(refunding.line.net_total_centavos)} comes off receipt #${
+            ? `${formatPeso(refunding.line.net_total_centavos)}${
+                isFreePayment(refunding.ticket.payment_method) ? ' of free work' : ''
+              } comes off receipt #${
                 refunding.ticket.receipt_no
               } and off the crew's commission for it. The line stays on the ticket marked refunded.`
             : ''
@@ -320,6 +351,7 @@ function TicketCard({
   onEdit: (line: ServiceLine) => void
 }) {
   const voided = ticket.voided_at !== null
+  const free = isFreePayment(ticket.payment_method)
 
   return (
     <View style={[styles.card, voided && styles.cardVoided]}>
@@ -345,7 +377,15 @@ function TicketCard({
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.cardTotal}>{formatPeso(ticket.total_centavos)}</Text>
+          {free ? (
+            // The header total is the value of the work, never money in hand.
+            <>
+              <Text style={styles.freeBadge}>FREE</Text>
+              <Text style={styles.freeWorth}>worth {formatPeso(ticket.total_centavos)}</Text>
+            </>
+          ) : (
+            <Text style={styles.cardTotal}>{formatPeso(ticket.total_centavos)}</Text>
+          )}
           {voided ? <Text style={styles.voidedTag}>Voided</Text> : null}
         </View>
       </View>
@@ -354,6 +394,7 @@ function TicketCard({
         <LineRow
           key={line.id}
           line={line}
+          free={free}
           disabled={busy || voided}
           onSet={(status) => onSet(line, status)}
           onRefund={() => onRefund(line)}
@@ -366,12 +407,14 @@ function TicketCard({
 
 function LineRow({
   line,
+  free,
   disabled,
   onSet,
   onRefund,
   onEdit,
 }: {
   line: ServiceLine
+  free: boolean
   disabled: boolean
   onSet: (status: ServiceStatus) => void
   onRefund: () => void
@@ -407,9 +450,12 @@ function LineRow({
           {line.discount_centavos > 0 ? (
             <Text style={styles.priceWas}>{formatPeso(line.line_total_centavos)}</Text>
           ) : null}
-          <Text style={[styles.linePrice, refunded && styles.struck]}>
+          <Text
+            style={[styles.linePrice, free && styles.linePriceFree, refunded && styles.struck]}
+          >
             {formatPeso(line.net_total_centavos)}
           </Text>
+          {free ? <Text style={styles.priceOff}>free</Text> : null}
           {line.discount_centavos > 0 ? (
             <Text style={styles.priceOff}>{line.discount_rate_bp / 100}% off</Text>
           ) : null}
@@ -551,6 +597,19 @@ const styles = StyleSheet.create({
   errorText: { color: colors.chalk, fontSize: 13 },
   errorDismiss: { color: colors.faint, fontSize: 11, marginTop: 2 },
 
+  freeBar: {
+    marginHorizontal: space(4),
+    marginTop: space(2),
+    paddingHorizontal: space(3),
+    paddingVertical: space(2),
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.red,
+    backgroundColor: colors.surface,
+  },
+  freeBarTitle: { color: colors.chalk, fontSize: 12 },
+  freeBarText: { color: colors.muted, fontSize: 12, marginTop: 2 },
+
   list: { padding: space(4), gap: space(3) },
   listEmpty: { flexGrow: 1, justifyContent: 'center' },
 
@@ -573,6 +632,17 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.chalk, fontSize: 14, fontWeight: '800' },
   cardSub: { color: colors.faint, fontSize: 11, marginTop: 2 },
   cardTotal: { color: colors.chalk, fontSize: 15, fontWeight: '800' },
+  freeBadge: {
+    color: '#fff',
+    backgroundColor: colors.red,
+    fontSize: 12,
+    fontWeight: '800',
+    borderRadius: radius.sm,
+    paddingHorizontal: space(2),
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  freeWorth: { color: colors.muted, fontSize: 11, marginTop: 2 },
   voidedTag: { ...boardLabel, color: colors.red, fontSize: 10, marginTop: 2 },
 
   line: { padding: space(3), borderBottomWidth: 1, borderBottomColor: colors.line },
@@ -589,6 +659,7 @@ const styles = StyleSheet.create({
   },
   priceOff: { color: colors.red, fontSize: 10, fontWeight: '700' },
   linePrice: { color: colors.chalk, fontSize: 14, fontWeight: '700' },
+  linePriceFree: { color: colors.muted },
   struck: { textDecorationLine: 'line-through', color: colors.muted },
 
   actions: { flexDirection: 'row', gap: space(2), marginTop: space(3) },

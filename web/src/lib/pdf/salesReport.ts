@@ -19,7 +19,12 @@ import {
 } from './doc'
 import { emptyNote, houseTable, tableEndY } from './table'
 import { pdfPeso, pdfText } from './text'
-import { CATEGORY_LABELS, PAYMENT_LABELS, type PaymentMethod } from '@shared/lib/domain'
+import {
+  CATEGORY_LABELS,
+  isFreePayment,
+  PAYMENT_LABELS,
+  type PaymentMethod,
+} from '@shared/lib/domain'
 import type { ReportData, ReportFilters, ReportRange } from '@/lib/queries/reports'
 
 const RANGE_LABELS: Record<ReportRange, string> = {
@@ -75,13 +80,18 @@ export function buildSalesReport(
   masthead(doc, meta)
 
   // Net carries the accent, not gross: it is the number the report is read for.
+  // Two rows of four: the first reads as the subtraction that gives net.
   let y = statRow(doc, BODY_TOP, [
     { label: 'Gross sales', value: pdfPeso(data.grossCentavos) },
+    { label: 'Free', value: `- ${pdfPeso(data.freeCentavos)}` },
     { label: 'Expenses', value: `- ${pdfPeso(data.expenseCentavos)}` },
     { label: 'Net sales', value: pdfPeso(data.netCentavos), accent: true },
+  ])
+  y = statRow(doc, y + 3, [
     { label: 'Cars washed', value: String(data.salesCount) },
     { label: 'Average ticket', value: pdfPeso(data.averageTicketCentavos) },
     { label: 'Employee cut', value: pdfPeso(data.commissionCentavos) },
+    { label: 'Free vehicles', value: String(data.freeCount) },
   ])
 
   y = sectionTitle(doc, y + 12, 'Gross sales per day', RANGE_LABELS[range])
@@ -202,12 +212,27 @@ export function buildSalesReport(
       startY: y,
       head: [['Method', 'Vehicles', 'Share', 'Gross']],
       body: data.byPayment.map((r) => [
-        PAYMENT_LABELS[r.method],
+        isFreePayment(r.method)
+          ? `${PAYMENT_LABELS[r.method]} (not collected)`
+          : PAYMENT_LABELS[r.method],
         String(r.salesCount),
         paymentTotal ? `${((r.grossCentavos / paymentTotal) * 100).toFixed(1)}%` : '-',
         pdfPeso(r.grossCentavos),
       ]),
-      foot: [['Total', '', '', pdfPeso(paymentTotal)]],
+      foot: [
+        ['Total gross', '', '', pdfPeso(paymentTotal)],
+        [
+          'Collected (without free)',
+          '',
+          '',
+          pdfPeso(
+            data.byPayment.reduce(
+              (sum, r) => (isFreePayment(r.method) ? sum : sum + r.grossCentavos),
+              0
+            )
+          ),
+        ],
+      ],
       accentColumns: [3],
       columnStyles: {
         0: { cellWidth: 'auto', fontStyle: 'bold' },
@@ -219,7 +244,27 @@ export function buildSalesReport(
     y = tableEndY(doc)
   }
 
-  y = sectionTitle(doc, y + 12, 'Expenses', 'Deducted from gross to give net sales')
+  y = sectionTitle(doc, y + 12, 'Free washes per day', 'Value counts completed services only')
+  const freeDays = data.daily.filter((d) => d.freeCount > 0)
+  if (freeDays.length === 0) {
+    y = emptyNote(doc, y, 'No free washes in this range.')
+  } else {
+    houseTable(doc, {
+      meta,
+      startY: y,
+      head: [['Day', 'Vehicles', 'Value']],
+      body: freeDays.map((d) => [d.label, String(d.freeCount), pdfPeso(d.freeCentavos)]),
+      foot: [['Total', String(data.freeCount), pdfPeso(data.freeCentavos)]],
+      columnStyles: {
+        0: { cellWidth: 'auto', fontStyle: 'bold' },
+        1: { cellWidth: 26, halign: 'center', textColor: MUTED },
+        2: { cellWidth: 34, halign: 'right' },
+      },
+    })
+    y = tableEndY(doc)
+  }
+
+  y = sectionTitle(doc, y + 12, 'Expenses', 'Deducted with free washes to give net sales')
   if (data.byExpense.length === 0) {
     y = emptyNote(doc, y, 'No expenses recorded in this range.')
   } else {

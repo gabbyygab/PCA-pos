@@ -369,6 +369,32 @@ sums `effective_total_centavos` for `done` lines only — so the screen and the
 slip it generated disagreed about pending and refunded work. Both now read the
 effective column, which also keeps the promo from inflating a payroll gross.
 
+### Free sales
+
+**Free is a payment method (`free`), not a discount.** The lines keep their full
+price, so gross, every per-service report, crew commission and payroll treat the
+car like any other. Only the money is missing:
+
+```
+net sales = gross sales - free - expenses
+```
+
+Reports show the free value and the number of free cars (per day too) as their
+own figures, and free lines are left out of "still to collect" and "handed back"
+amounts. A promo is disabled on a free sale. Do not implement free as a 100%
+promo: that lowers gross. Cashiers can choose Free, including by editing today's
+ticket. See `supabase/migrations/20261214_free_payment.sql`.
+
+### Sale date
+
+The POS has a date field defaulting to today, for entering a car washed on an
+earlier day; it returns to today after each sale. `create_sale` takes
+`p_sold_on` (sent only for a past day) and refuses future dates. A backdated sale
+lands `pending` like any other, and a cashier can neither read it nor mark it
+done afterwards — the owner does. Backdating into a finalized payroll week does
+not change its slips; the week must be reopened. See
+`supabase/migrations/20261214_sale_date.sql`.
+
 ### Service status and refunds
 
 A sale is not one atomic fact — the shop works a car one service at a time. Each
@@ -480,7 +506,7 @@ ledger stands apart from the sales history and is subtracted only at the
 reporting boundary:
 
 ```
-net sales = gross sales - expenses
+net sales = gross sales - free - expenses
 ```
 
 Commission is deliberately **not** subtracted there. The employee cut is already

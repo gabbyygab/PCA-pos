@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { isFreePayment } from '@shared/lib/domain'
 import type {
   PaymentMethod,
   ServiceCategory,
@@ -56,6 +57,30 @@ export interface ServiceTicket {
   /** The crew lead — `sales.employee_id`, i.e. who led this car. */
   employees: { name: string } | null
   items: ServiceLine[]
+}
+
+/**
+ * How many cars went through free, and what that work was worth.
+ *
+ * A car counts while it is not voided and has a line that was not refunded. The
+ * value follows the revenue rule, so only `done` lines add to it.
+ */
+export function summarizeFree(tickets: ServiceTicket[]): {
+  cars: number
+  valueCentavos: number
+} {
+  const free = tickets.filter(
+    (t) =>
+      isFreePayment(t.payment_method) &&
+      t.voided_at === null &&
+      t.items.some((i) => i.status !== 'refunded')
+  )
+  return {
+    cars: free.length,
+    valueCentavos: free
+      .flatMap((t) => t.items)
+      .reduce((total, i) => total + i.effective_total_centavos, 0),
+  }
 }
 
 /**

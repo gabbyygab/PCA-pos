@@ -4,12 +4,13 @@ import { useEffect } from 'react'
 import { Minus, Plus, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
+import { DateField } from '@/components/ui/DateRange'
 import { Field } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { CrewPicker } from './CrewPicker'
 import { formatPeso } from '@shared/lib/currency'
-import { PAYMENT_LABELS, type PaymentMethod } from '@shared/lib/domain'
+import { PAYMENT_LABELS, isFreePayment, type PaymentMethod } from '@shared/lib/domain'
 import {
   bpToPercent,
   cartCommissionPaid,
@@ -24,6 +25,7 @@ import {
   type CartLine,
 } from '@shared/lib/pricing'
 import type { Employee } from '@/lib/queries/employees'
+import { dayKeyOf } from '@/lib/queries/reports'
 
 interface CartProps {
   /** Only matters below `lg`, where the cart is a bottom sheet. */
@@ -36,6 +38,9 @@ interface CartProps {
   /** The crew who worked the car; commission splits evenly among them. */
   employeeIds: string[]
   onEmployeeChange: (ids: string[]) => void
+  /** A past day (`yyyy-mm-dd`) to record the sale on, or null for today. */
+  soldOn: string | null
+  onSoldOnChange: (day: string | null) => void
   payment: PaymentMethod
   onPaymentChange: (method: PaymentMethod) => void
   plate: string
@@ -61,6 +66,8 @@ export function Cart({
   employees,
   employeeIds,
   onEmployeeChange,
+  soldOn,
+  onSoldOnChange,
   payment,
   onPaymentChange,
   plate,
@@ -85,6 +92,8 @@ export function Cart({
   const discount = cartDiscount(lines, discountRateBp)
   const netTotal = cartNetTotal(lines, discountRateBp)
   const promoOn = hasPromo(discountRateBp)
+  const free = isFreePayment(payment)
+  const today = dayKeyOf(new Date())
   const canSubmit = lines.length > 0 && crewSize > 0 && !isSaving
 
   useEffect(() => {
@@ -222,6 +231,22 @@ export function Cart({
           />
         </Field>
 
+        <div className="mt-3">
+          <DateField
+            id="cart-date"
+            label="Date"
+            value={soldOn ?? today}
+            max={today}
+            // Today, a cleared field and a future date all mean "now".
+            onChange={(day) => onSoldOnChange(day && day < today ? day : null)}
+          />
+          {soldOn ? (
+            <p className="mt-1 text-[11px] text-red">
+              Not today. It is recorded on this day and starts as In progress.
+            </p>
+          ) : null}
+        </div>
+
         {/* The vehicle gets the full width and sits first: it is the longest
             of the three values and the one a name is actually read from. */}
         <div className="mt-3">
@@ -265,7 +290,13 @@ export function Cart({
           <Field
             label="Promo"
             htmlFor="cart-promo"
-            hint={promoOn ? 'Off the customer’s total. The crew still earns the full rate.' : undefined}
+            hint={
+              free
+                ? 'No promo on a free car.'
+                : promoOn
+                  ? 'Off the customer’s total. The crew still earns the full rate.'
+                  : undefined
+            }
           >
             <div className="relative">
               <Input
@@ -276,6 +307,7 @@ export function Cart({
                 max={100}
                 step={1}
                 className="pr-7"
+                disabled={free}
                 value={discountRateBp === 0 ? '' : String(bpToPercent(discountRateBp))}
                 onChange={(e) => {
                   const raw = e.target.value.trim()
@@ -326,8 +358,16 @@ export function Cart({
           <div className="flex items-baseline justify-between border-t border-line pt-2">
             <dt className="board-label text-[11px] text-muted">Total</dt>
             {/* What the customer owes — the promo already taken off. */}
-            <dd className="tnum text-2xl font-extrabold text-red">{formatPeso(netTotal)}</dd>
+            <dd className="tnum text-2xl font-extrabold text-red">
+              {free ? 'FREE' : formatPeso(netTotal)}
+            </dd>
           </div>
+          {free ? (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-xs text-faint">Customer pays nothing</dt>
+              <dd className="tnum text-xs font-semibold text-muted">worth {formatPeso(total)}</dd>
+            </div>
+          ) : null}
         </dl>
 
         <div className="mt-3 max-lg:sticky max-lg:bottom-0 max-lg:bg-surface max-lg:py-1">
@@ -338,7 +378,11 @@ export function Cart({
             disabled={!canSubmit}
             onClick={onSubmit}
           >
-            {isSaving ? 'Saving…' : 'Confirm Sale'}
+            {isSaving
+              ? 'Saving…'
+              : free
+                ? `Confirm FREE · worth ${formatPeso(total)}`
+                : 'Confirm Sale'}
           </Button>
         </div>
       </div>

@@ -26,6 +26,7 @@ import { dayKeyOf } from '@/lib/queries/reports'
 import { downloadServicesReport } from '@/lib/pdf/servicesReport'
 import {
   serviceStatusErrorMessage,
+  summarizeFree,
   useDeleteServiceLines,
   useEditServiceLine,
   useEditSaleTicket,
@@ -42,6 +43,7 @@ import {
   PAYMENT_LABELS,
   SERVICE_STATUS_LABELS,
   VEHICLE_CLASS_LABELS,
+  isFreePayment,
   vehicleLabel,
   type PaymentMethod,
   type ServiceStatus,
@@ -54,6 +56,7 @@ const PAYMENT_FILTERS: (PaymentMethod | 'all')[] = [
   'gcash',
   'card',
   'bank_transfer',
+  'free',
 ]
 
 /**
@@ -145,6 +148,9 @@ export function ServicesTab() {
     }
   }, [data])
 
+  // Off the whole span, like the status counts, so searching does not move it.
+  const freeSummary = useMemo(() => summarizeFree(data ?? []), [data])
+
   /** The ids currently on screen — what "select all" means at this moment. */
   const visibleIds = useMemo(
     () => tickets.flatMap((t) => t.items.map((i) => i.id)),
@@ -191,7 +197,15 @@ export function ServicesTab() {
     setRange({ from: dayKeyOf(from), to: nextTo })
   }
 
+  /** Whether the car a line sits on was washed for nothing. */
+  function onFreeCar(line: ServiceLine) {
+    return (data ?? []).some(
+      (t) => isFreePayment(t.payment_method) && t.items.some((i) => i.id === line.id)
+    )
+  }
+
   async function apply(line: ServiceLine, status: ServiceStatus) {
+    const free = onFreeCar(line)
     try {
       await setStatus.mutateAsync({ saleItemId: line.id, status })
       toast({
@@ -199,8 +213,11 @@ export function ServicesTab() {
           status === 'refunded'
             ? `${line.service_name} refunded`
             : `${line.service_name} marked ${SERVICE_STATUS_LABELS[status].toLowerCase()}`,
-        detail:
-          status === 'refunded'
+        detail: free
+          ? `Free car — nothing to collect or give back. ${formatPeso(line.net_total_centavos)} ${
+              status === 'done' ? 'now counts' : 'no longer counts'
+            } toward sales and the crew's commission.`
+          : status === 'refunded'
             ? `${formatPeso(line.net_total_centavos)} taken off the sale and the crew's commission.`
             : status === 'done'
               ? `${formatPeso(line.net_total_centavos)} now counts toward sales.`
@@ -296,7 +313,11 @@ export function ServicesTab() {
       // fire on a ticket whose promo nobody touched. `edit_sale_item` above
       // already re-applied this line's own discount at its stored rate, so
       // this call is only for an actual change of rate.
-      const promoChanged = edit.discountRateBp !== target.line.discount_rate_bp
+      // A free car must end up with no promo on any line, not only this one.
+      const freed = isFreePayment(edit.paymentMethod)
+      const promoChanged =
+        edit.discountRateBp !== target.line.discount_rate_bp ||
+        (freed && target.ticket.items.some((i) => i.discount_rate_bp > 0))
       if (promoChanged) {
         await setDiscount.mutateAsync({
           saleId: target.ticket.id,
@@ -306,7 +327,9 @@ export function ServicesTab() {
       setEditing(null)
       toast({
         message: `${target.line.service_name} updated`,
-        detail: promoChanged
+        detail: promoChanged && freed
+          ? 'Marked free, and the promo was removed from the whole ticket.'
+          : promoChanged
           ? 'The promo was applied across the whole ticket. Commission is unchanged — the crew is paid on the full price.'
           : ticketChanged
             ? 'The line, its commission, the sale total, and the ticket details were updated.'
@@ -492,6 +515,16 @@ export function ServicesTab() {
             </button>
           ))}
         </div>
+
+        {freeSummary.cars > 0 && !rangeError ? (
+          <p className="mt-2 text-xs text-muted">
+            <span className="font-semibold text-chalk">
+              {freeSummary.cars} free car{freeSummary.cars === 1 ? '' : 's'}
+            </span>{' '}
+            · <span className="tnum">{formatPeso(freeSummary.valueCentavos)}</span> worth of
+            completed work, not collected
+          </p>
+        ) : null}
       </header>
 
       {/* The batch bar only exists while something is ticked, so it never takes
@@ -597,7 +630,11 @@ export function ServicesTab() {
           title={`Refund ${refunding.line.service_name}?`}
           hint={`${formatPeso(
             refunding.line.net_total_centavos
-          )} comes off receipt #${refunding.ticket.receipt_no} and off the crew's commission for it. The line stays on the ticket marked refunded.`}
+          )} comes off receipt #${refunding.ticket.receipt_no} and off the crew's commission for it. The line stays on the ticket marked refunded.${
+            isFreePayment(refunding.ticket.payment_method)
+              ? ' This car was free, so there is no money to give back.'
+              : ''
+          }`}
           confirmLabel="Refund"
           destructive
           busy={busy}
@@ -649,6 +686,7 @@ function TicketCard({
   onEdit: (line: ServiceLine) => void
 }) {
   const voided = ticket.voided_at !== null
+  const free = isFreePayment(ticket.payment_method)
 
   return (
     <Panel className={cn(voided && 'opacity-60')}>
@@ -679,8 +717,19 @@ function TicketCard({
                 {refundedCount} refunded
               </span>
             ) : null}
+            {free ? (
+              <span className="board-label rounded-full border border-red bg-red px-2 py-1 text-[10px] text-white">
+                Free
+              </span>
+            ) : null}
             <div className="text-right">
-              <p className="text-sm font-bold tabular-nums text-chalk">
+              <p
+                className={cn(
+                  'tabular-nums',
+                  free ? 'text-xs font-semibold text-muted' : 'text-sm font-bold text-chalk'
+                )}
+              >
+                {free ? 'worth ' : null}
                 {formatPeso(ticket.total_centavos)}
               </p>
               {voided ? <p className="board-label text-[10px] text-red">Voided</p> : null}

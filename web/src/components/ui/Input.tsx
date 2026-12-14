@@ -1,6 +1,7 @@
 'use client'
 
-import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react'
+import { forwardRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Size = 'sm' | 'md' | 'lg'
@@ -30,10 +31,13 @@ const SIZES: Record<Size, { shell: string; text: string; pad: string }> = {
  * ₱ reads as part of the value rather than as a floating label.
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, size = 'md', prefix, suffix, invalid, numeric, disabled, ...props },
+  { className, size = 'md', prefix, suffix, invalid, numeric, disabled, type, ...props },
   ref
 ) {
   const s = SIZES[size]
+  // Every password field gets a reveal toggle; it starts hidden each time.
+  const isPassword = type === 'password'
+  const [revealed, setRevealed] = useState(false)
   return (
     <div
       className={cn(
@@ -63,9 +67,23 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           numeric && 'tnum font-semibold'
         )}
         {...props}
+        type={isPassword && revealed ? 'text' : type}
       />
       {suffix ? (
         <span className="shrink-0 select-none text-xs text-faint">{suffix}</span>
+      ) : null}
+      {isPassword ? (
+        <button
+          type="button"
+          onClick={() => setRevealed((v) => !v)}
+          // Keeps focus (and a phone's keyboard) on the field while toggling.
+          onPointerDown={(e) => e.preventDefault()}
+          aria-label={revealed ? 'Hide password' : 'Show password'}
+          aria-pressed={revealed}
+          className="-mr-2 flex h-full w-9 shrink-0 items-center justify-center rounded-md text-faint hover:text-chalk pointer-coarse:w-11"
+        >
+          {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
       ) : null}
     </div>
   )

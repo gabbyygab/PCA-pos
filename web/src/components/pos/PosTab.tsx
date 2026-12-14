@@ -17,6 +17,7 @@ import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
   DEFAULT_COMMISSION_BP,
+  isFreePayment,
   sizesForClass,
   type PaymentMethod,
   type ServiceCategory,
@@ -26,6 +27,7 @@ import {
 import { formatPeso } from '@shared/lib/currency'
 import {
   cartNetTotal,
+  cartTotal,
   isAvailableAtSize,
   isCustomLine,
   newCustomLineId,
@@ -43,6 +45,8 @@ export function PosTab() {
   const [employeeIds, setEmployeeIds] = useState<string[]>([])
   const [payment, setPayment] = useState<PaymentMethod>('cash')
   const [plate, setPlate] = useState('')
+  /** A past day to record the sale on; null follows today, even past midnight. */
+  const [soldOn, setSoldOn] = useState<string | null>(null)
   const [vehicleNote, setVehicleNote] = useState('')
   /** A promo off the whole ticket, in basis points (2000 = 20%). */
   const [discountRateBp, setDiscountRateBp] = useState(0)
@@ -198,11 +202,20 @@ export function PosTab() {
     setCustomOpen(false)
   }
 
+  function changePayment(next: PaymentMethod) {
+    setPayment(next)
+    // A free car takes no promo. Cleared rather than merely ignored, so it does
+    // not come back unnoticed if the payment is switched again.
+    if (isFreePayment(next)) setDiscountRateBp(0)
+  }
+
   function reset() {
     setLines([])
     setPlate('')
     setVehicleNote('')
     setPayment('cash')
+    // Back to today, so the next car is not backdated by accident.
+    setSoldOn(null)
     // The promo clears with the ticket. Unlike the crew, it belongs to one
     // customer, and carrying it onto the next car would discount a sale
     // nobody asked to discount.
@@ -224,13 +237,20 @@ export function PosTab() {
         plateNumber: plate,
         vehicleNote,
         discountRateBp,
+        soldOn: soldOn ?? undefined,
       })
       const names = employeeIds
         .map((id) => employees?.find((e) => e.id === id)?.name)
         .filter((n): n is string => Boolean(n))
+      const assigned = names.length ? `Assigned to ${names.join(', ')}` : undefined
+      const free = isFreePayment(payment)
       toast({
-        message: 'Sale saved',
-        detail: names.length ? `Assigned to ${names.join(', ')}` : undefined,
+        message: `${free ? 'Free sale' : 'Sale'} saved${soldOn ? ` for ${soldOn}` : ''}`,
+        detail: free
+          ? [`Nothing to collect · worth ${formatPeso(cartTotal(lines))}`, assigned]
+              .filter(Boolean)
+              .join(' · ')
+          : assigned,
         tone: 'success',
       })
       reset()
@@ -451,9 +471,18 @@ export function PosTab() {
             ? 'Cart empty'
             : `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`}
         </span>
-        <span className="tnum text-xl font-extrabold text-red">
-          {formatPeso(cartNetTotal(lines, discountRateBp))}
-        </span>
+        {isFreePayment(payment) ? (
+          <span className="text-right">
+            <span className="block text-xl font-extrabold leading-tight text-red">FREE</span>
+            <span className="tnum block text-[11px] text-muted">
+              worth {formatPeso(cartTotal(lines))}
+            </span>
+          </span>
+        ) : (
+          <span className="tnum text-xl font-extrabold text-red">
+            {formatPeso(cartNetTotal(lines, discountRateBp))}
+          </span>
+        )}
         <span className="board-label rounded-lg bg-red px-3 py-2 text-[11px] text-white">
           View cart
         </span>
@@ -467,8 +496,10 @@ export function PosTab() {
         employees={employees ?? []}
         employeeIds={employeeIds}
         onEmployeeChange={setEmployeeIds}
+        soldOn={soldOn}
+        onSoldOnChange={setSoldOn}
         payment={payment}
-        onPaymentChange={setPayment}
+        onPaymentChange={changePayment}
         plate={plate}
         onPlateChange={setPlate}
         discountRateBp={discountRateBp}

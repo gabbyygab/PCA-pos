@@ -2,12 +2,13 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import type {
-  PaymentMethod,
-  ServiceCategory,
-  ServiceStatus,
-  SizeLabel,
-  VehicleClass,
+import {
+  isFreePayment,
+  type PaymentMethod,
+  type ServiceCategory,
+  type ServiceStatus,
+  type SizeLabel,
+  type VehicleClass,
 } from '@shared/lib/domain'
 
 export const reportsKey = ['reports'] as const
@@ -99,7 +100,10 @@ export interface ReportData {
    * Counted across the range, so a stale line from Tuesday still shows.
    */
   pendingCount: number
-  /** Service lines refunded, and what was handed back. */
+  /**
+   * Service lines refunded, and what was handed back. A refunded free line
+   * counts, but hands back nothing.
+   */
   refundedCount: number
   refundedCentavos: number
   /**
@@ -107,13 +111,23 @@ export interface ReportData {
    *
    * Not revenue — only a `done` line counts — but the owner still needs to see
    * the money standing on the lot, or a busy afternoon of unfinished work reads
-   * as a dead day.
+   * as a dead day. Free lines are left out: there is nothing to collect on them.
    */
   pendingCentavos: number
   /** Daily operating costs recorded in the range. Always positive. */
   expenseCentavos: number
   /**
-   * Gross minus expenses — what the day actually left behind.
+   * The value given away: completed work on sales paid as `free`. Included in
+   * gross (the crew is paid on it) and taken back out of net.
+   */
+  freeCentavos: number
+  /**
+   * Free vehicles: sales paid as `free` with at least one line not refunded,
+   * pending work included.
+   */
+  freeCount: number
+  /**
+   * Gross minus free washes minus expenses — what the day actually left behind.
    *
    * Commission is deliberately NOT subtracted: the employee cut is carried by
    * the payroll ledger and read as its own tile, so taking it out here would
@@ -133,6 +147,8 @@ export interface ReportData {
     expenseCentavos: number
     netCentavos: number
     salesCount: number
+    freeCentavos: number
+    freeCount: number
   }[]
   topServices: { name: string; category: ServiceCategory; grossCentavos: number; count: number }[]
   bySize: { size: SizeLabel; grossCentavos: number; count: number }[]
@@ -280,6 +296,8 @@ export function useReports(
       let pendingCentavos = 0
       let refundedCount = 0
       let refundedCentavos = 0
+      let freeCentavos = 0
+      const freeSales = new Set<string>()
       const saleIds = new Set<string>()
       // Counted as sets of sale ids, not of lines: a car with four services is
       // one car served, not four.
@@ -287,7 +305,13 @@ export function useReports(
       const motorcycleSales = new Set<string>()
       const daily = new Map<
         string,
-        { grossCentavos: number; expenseCentavos: number; sales: Set<string> }
+        {
+          grossCentavos: number
+          expenseCentavos: number
+          freeCentavos: number
+          sales: Set<string>
+          freeSales: Set<string>
+        }
       >()
       const services = new Map<string, { category: ServiceCategory; grossCentavos: number; count: number }>()
       const sizes = new Map<SizeLabel, { grossCentavos: number; sales: Set<string> }>()
@@ -297,7 +321,13 @@ export function useReports(
       for (let i = 0; i < days; i += 1) {
         const d = new Date(since)
         d.setDate(d.getDate() + i)
-        daily.set(dayKeyOf(d), { grossCentavos: 0, expenseCentavos: 0, sales: new Set() })
+        daily.set(dayKeyOf(d), {
+          grossCentavos: 0,
+          expenseCentavos: 0,
+          freeCentavos: 0,
+          sales: new Set(),
+          freeSales: new Set(),
+        })
       }
 
       for (const row of rows) {
@@ -307,20 +337,26 @@ export function useReports(
         commissionCentavos += row.effective_commission_centavos
         saleIds.add(row.sale_id)
 
+        const free = row.sales ? isFreePayment(row.sales.payment_method) : false
+        if (free) {
+          freeCentavos += row.effective_total_centavos
+          if (row.status !== 'refunded') freeSales.add(row.sale_id)
+        }
+
         if (row.status === 'pending') {
           pendingCount += 1
           // The effective column is 0 for a pending line by definition, so the
           // charged price is what says how much work is still open. The NET
           // price: this tile is what the shop stands to collect, and a promo
           // has already been conceded on it.
-          pendingCentavos += row.net_total_centavos
+          if (!free) pendingCentavos += row.net_total_centavos
         }
         if (row.status === 'refunded') {
           refundedCount += 1
           // What was handed back is what the customer actually paid, so the
           // net price -- refunding a discounted line does not return the
           // pre-promo amount. The effective column is already zero here.
-          refundedCentavos += row.net_total_centavos
+          if (!free) refundedCentavos += row.net_total_centavos
         }
 
         if (row.sales?.vehicle_class === 'motorcycle') {
@@ -335,6 +371,10 @@ export function useReports(
           if (bucket) {
             bucket.grossCentavos += row.effective_total_centavos
             bucket.sales.add(row.sale_id)
+            if (free) {
+              bucket.freeCentavos += row.effective_total_centavos
+              if (row.status !== 'refunded') bucket.freeSales.add(row.sale_id)
+            }
           }
         }
 
@@ -426,7 +466,9 @@ export function useReports(
         refundedCentavos,
         pendingCentavos,
         expenseCentavos,
-        netCentavos: grossCentavos - expenseCentavos,
+        freeCentavos,
+        freeCount: freeSales.size,
+        netCentavos: grossCentavos - freeCentavos - expenseCentavos,
         commissionCentavos,
         salesCount,
         averageTicketCentavos: salesCount ? Math.round(grossCentavos / salesCount) : 0,
@@ -439,8 +481,10 @@ export function useReports(
           }),
           grossCentavos: value.grossCentavos,
           expenseCentavos: value.expenseCentavos,
-          netCentavos: value.grossCentavos - value.expenseCentavos,
+          netCentavos: value.grossCentavos - value.freeCentavos - value.expenseCentavos,
           salesCount: value.sales.size,
+          freeCentavos: value.freeCentavos,
+          freeCount: value.freeSales.size,
         })),
         topServices: [...services.entries()]
           .map(([name, v]) => ({ name, ...v }))

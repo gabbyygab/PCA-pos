@@ -62,6 +62,8 @@ export interface CreateSaleInput {
    * to commission — the crew is paid on the undiscounted price.
    */
   discountRateBp?: number
+  /** A past day (`yyyy-mm-dd`) to record the sale on. Omit for today. */
+  soldOn?: string
 }
 
 /**
@@ -81,6 +83,7 @@ export function useCreateSale() {
         p_plate_number: input.plateNumber || undefined,
         p_vehicle_note: input.vehicleNote || undefined,
         p_discount_rate_bp: input.discountRateBp ?? 0,
+        p_sold_on: input.soldOn,
         p_items: input.lines.map((line) => ({
           // A custom line has no catalogue row behind it, so it posts a null
           // service_id and its typed note folded into the stored name.

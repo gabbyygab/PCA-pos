@@ -31,6 +31,7 @@ import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
   DEFAULT_COMMISSION_BP,
+  isFreePayment,
   sizesForClass,
   VEHICLE_CLASS_LABELS,
   VEHICLE_CLASSES,
@@ -65,6 +66,8 @@ export function PosScreen() {
   const [employeeIds, setEmployeeIds] = useState<string[]>([])
   const [payment, setPayment] = useState<PaymentMethod>('cash')
   const [plate, setPlate] = useState('')
+  /** A past day to record the sale on; null follows today, even past midnight. */
+  const [soldOn, setSoldOn] = useState<string | null>(null)
   const [vehicleNote, setVehicleNote] = useState('')
   /** A promo off the whole ticket, in basis points (2000 = 20%). */
   const [discountRateBp, setDiscountRateBp] = useState(0)
@@ -147,6 +150,7 @@ export function PosScreen() {
   )
 
   const total = cartTotal(lines)
+  const free = isFreePayment(payment) && lines.length > 0
   const count = lines.reduce((n, l) => n + l.quantity, 0)
 
   function note(text: string, bad = false) {
@@ -254,6 +258,8 @@ export function PosScreen() {
     setPlate('')
     setVehicleNote('')
     setPayment('cash')
+    // Back to today, so the next car is not backdated by accident.
+    setSoldOn(null)
     // The promo clears with the ticket. Unlike the crew, it belongs to one
     // customer, and carrying it onto the next car would discount a sale
     // nobody asked to discount.
@@ -274,11 +280,17 @@ export function PosScreen() {
         paymentMethod: payment,
         plateNumber: plate,
         vehicleNote,
-        discountRateBp,
+        // A promo typed before Free was picked must not reach the sale.
+        discountRateBp: isFreePayment(payment) ? 0 : discountRateBp,
+        soldOn: soldOn ?? undefined,
       })
       setCartOpen(false)
       reset()
-      note(crewNames.length ? `Sale saved · ${crewNames.join(', ')}` : 'Sale saved')
+      const saved = isFreePayment(payment)
+        ? `Free wash saved · worth ${formatPeso(total)}`
+        : 'Sale saved'
+      const dated = soldOn ? `${saved} for ${soldOn}` : saved
+      note(crewNames.length ? `${dated} · ${crewNames.join(', ')}` : dated)
     } catch (error) {
       note(error instanceof Error ? error.message : 'Could not save the sale', true)
     }
@@ -524,8 +536,11 @@ export function PosScreen() {
         <View style={styles.barInfo}>
           <Text style={styles.barCount}>
             {count} item{count === 1 ? '' : 's'}
+            {free ? ' · customer pays nothing' : ''}
           </Text>
-          <Text style={styles.barTotal}>{formatPeso(total)}</Text>
+          <Text style={styles.barTotal} numberOfLines={1} adjustsFontSizeToFit>
+            {free ? `FREE · worth ${formatPeso(total)}` : formatPeso(total)}
+          </Text>
         </View>
         <Pressable
           onPress={() => setCartOpen(true)}
@@ -542,6 +557,8 @@ export function PosScreen() {
         sizeLabel={size?.label ?? null}
         crewNames={crewNames}
         crewSize={employeeIds.length}
+        soldOn={soldOn}
+        onSoldOnChange={setSoldOn}
         payment={payment}
         plate={plate}
         vehicleNote={vehicleNote}

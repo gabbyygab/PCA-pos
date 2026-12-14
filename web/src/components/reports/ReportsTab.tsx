@@ -41,7 +41,7 @@ import {
   type ReportRange,
 } from '@/lib/queries/reports'
 import { centavosToPesos, formatPeso } from '@shared/lib/currency'
-import { PAYMENT_LABELS, type PaymentMethod } from '@shared/lib/domain'
+import { isFreePayment, PAYMENT_LABELS, type PaymentMethod } from '@shared/lib/domain'
 
 /** `all` plus every method, in the order the POS offers them. */
 const PAYMENT_FILTERS: (PaymentMethod | 'all')[] = [
@@ -50,6 +50,7 @@ const PAYMENT_FILTERS: (PaymentMethod | 'all')[] = [
   'gcash',
   'card',
   'bank_transfer',
+  'free',
 ]
 
 const RANGES: { id: ReportRange; label: string }[] = [
@@ -238,12 +239,22 @@ export function ReportsTab() {
               <Stat
                 label="Gross sales"
                 value={formatPeso(data.grossCentavos)}
-                sub="Completed services only"
+                sub="Completed services, free included"
+              />
+              <Stat
+                label="Free"
+                value={`- ${formatPeso(data.freeCentavos)}`}
+                sub={`${data.freeCount} vehicle${data.freeCount === 1 ? '' : 's'} washed free`}
               />
               <Stat label="Expenses" value={`- ${formatPeso(data.expenseCentavos)}`} />
               {/* Net carries the accent, not gross: it is the number the owner
                   is actually reading the page for. */}
-              <Stat label="Net sales" value={formatPeso(data.netCentavos)} accent />
+              <Stat
+                label="Net sales"
+                value={formatPeso(data.netCentavos)}
+                sub="Gross less free and expenses"
+                accent
+              />
               <Stat label="Average ticket" value={formatPeso(data.averageTicketCentavos)} />
               <Stat label="Employee cut" value={formatPeso(data.commissionCentavos)} />
             </div>
@@ -292,7 +303,7 @@ export function ReportsTab() {
             <Panel>
               <PanelHeader
                 title="Sales per day"
-                hint="Net is gross for the day minus the expenses recorded against it."
+                hint="Net is gross for the day minus free washes and the expenses recorded against it."
               />
               <div className="h-64 px-2 py-4">
                 <ResponsiveContainer width="100%" height="100%">
@@ -466,6 +477,9 @@ export function ReportsTab() {
                         0
                       )
                       const active = filters.payment === row.method
+                      // Free has a value but no money behind it, so it must not
+                      // be styled like the takings above and below it.
+                      const free = isFreePayment(row.method)
                       return (
                         <tr
                           key={row.method}
@@ -484,6 +498,11 @@ export function ReportsTab() {
                         >
                           <td className="px-4 py-3 max-md:px-2 font-semibold text-chalk">
                             {PAYMENT_LABELS[row.method]}
+                            {free ? (
+                              <span className="ml-2 text-[11px] font-normal text-faint">
+                                not collected
+                              </span>
+                            ) : null}
                           </td>
                           <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">
                             {row.salesCount}
@@ -491,7 +510,12 @@ export function ReportsTab() {
                           <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">
                             {total ? `${((row.grossCentavos / total) * 100).toFixed(1)}%` : '—'}
                           </td>
-                          <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-red">
+                          <td
+                            className={cn(
+                              'tnum px-4 py-3 max-md:px-2 text-right',
+                              free ? 'text-faint' : 'font-bold text-red'
+                            )}
+                          >
                             {formatPeso(row.grossCentavos)}
                           </td>
                         </tr>
@@ -503,15 +527,17 @@ export function ReportsTab() {
               )}
             </Panel>
 
+            <FreePerDay data={data} />
+
             <Panel>
               <PanelHeader
                 title="Expenses"
-                hint="Grouped by name as typed. Subtracted from gross to give net sales."
+                hint="Grouped by name as typed. Subtracted from gross, along with free washes, to give net sales."
               />
               {data.byExpense.length === 0 ? (
                 <p className="px-4 py-6 text-sm text-faint">
-                  Nothing recorded in this range — net sales equals gross. Log soap, water, or
-                  repairs in the Expenses tab.
+                  Nothing recorded in this range — no expenses are taken off net sales. Log soap,
+                  water, or repairs in the Expenses tab.
                 </p>
               ) : (
                 <div className="overflow-x-auto" role="region" aria-label="Expenses" tabIndex={0}>
@@ -558,6 +584,57 @@ export function ReportsTab() {
         )}
       </div>
     </div>
+  )
+}
+
+/** How many vehicles were washed free on each day; days with none are left out. */
+function FreePerDay({ data }: { data: ReportData }) {
+  const days = data.daily.filter((d) => d.freeCount > 0)
+
+  return (
+    <Panel>
+      <PanelHeader
+        title="Free washes per day"
+        hint="Vehicles include work still in progress; value counts completed services only."
+      />
+      {days.length === 0 ? (
+        <p className="px-4 py-6 text-sm text-faint">No free washes in this range.</p>
+      ) : (
+        <div className="overflow-x-auto" role="region" aria-label="Free washes per day" tabIndex={0}>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-line text-left">
+                <Th>Day</Th>
+                <Th className="text-right">Vehicles</Th>
+                <Th className="text-right">Value</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {days.map((d) => (
+                <tr key={d.date} className="transition-colors duration-150 hover:bg-surface-2">
+                  <td className="px-4 py-3 max-md:px-2 font-semibold text-chalk">{d.label}</td>
+                  <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">{d.freeCount}</td>
+                  <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-chalk">
+                    {formatPeso(d.freeCentavos)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-line-strong">
+                <td className="board-label px-4 py-3 max-md:px-2 text-[10px] text-faint">Total</td>
+                <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-chalk">
+                  {data.freeCount}
+                </td>
+                <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-chalk">
+                  {formatPeso(data.freeCentavos)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </Panel>
   )
 }
 
@@ -608,7 +685,7 @@ function TodayBand({ data }: { data: ReportData | undefined }) {
       </div>
 
       {data ? (
-        <dl className="grid grid-cols-2 divide-line sm:grid-cols-3 sm:divide-x lg:grid-cols-6">
+        <dl className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x xl:grid-cols-8">
           <TodayFigure label="Gross" value={formatPeso(data.grossCentavos)} />
           <TodayFigure label="Net" value={formatPeso(data.netCentavos)} accent />
           <TodayFigure label="Vehicles" value={String(data.salesCount)} />
@@ -619,12 +696,23 @@ function TodayBand({ data }: { data: ReportData | undefined }) {
             value={String(data.pendingCount)}
             tone={data.pendingCount > 0 ? 'warn' : undefined}
           />
+          <TodayFigure label="Free vehicles" value={String(data.freeCount)} />
+          <TodayFigure label="Free value" value={formatPeso(data.freeCentavos)} />
         </dl>
       ) : (
         // Only the values are withheld while loading; the strip keeps its
         // height so the report below does not jump when today lands.
-        <dl className="grid grid-cols-2 divide-line sm:grid-cols-3 sm:divide-x lg:grid-cols-6">
-          {['Gross', 'Net', 'Vehicles', 'Cars', 'Motorcycles', 'In progress'].map((label) => (
+        <dl className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x xl:grid-cols-8">
+          {[
+            'Gross',
+            'Net',
+            'Vehicles',
+            'Cars',
+            'Motorcycles',
+            'In progress',
+            'Free vehicles',
+            'Free value',
+          ].map((label) => (
             <TodayFigure key={label} label={label} value="—" />
           ))}
         </dl>

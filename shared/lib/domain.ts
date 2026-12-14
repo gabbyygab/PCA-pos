@@ -49,6 +49,16 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   gcash: 'GCash',
   card: 'Card',
   bank_transfer: 'Bank Transfer',
+  free: 'Free',
+}
+
+/**
+ * A car washed for nothing. Unlike a 100% promo, the lines keep their price:
+ * the sale counts in gross and the crew is paid on it. Only the money is
+ * missing, so reports subtract it from net and show it as its own figure.
+ */
+export function isFreePayment(method: PaymentMethod): boolean {
+  return method === 'free'
 }
 
 /** Default rates by category, used when creating a service in Settings. */

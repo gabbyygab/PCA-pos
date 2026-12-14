@@ -573,6 +573,7 @@ export type Database = {
           p_items: Json
           p_payment_method?: Database['public']['Enums']['payment_method']
           p_plate_number?: string
+          p_sold_on?: string
           p_size: string
           p_vehicle_class: Database['public']['Enums']['vehicle_class']
           p_vehicle_note?: string
@@ -647,7 +648,7 @@ export type Database = {
       }
     }
     Enums: {
-      payment_method: 'cash' | 'gcash' | 'card' | 'bank_transfer'
+      payment_method: 'cash' | 'gcash' | 'card' | 'bank_transfer' | 'free'
       payroll_status: 'open' | 'finalized'
       service_category: 'basic' | 'package' | 'addon'
       service_status: 'pending' | 'done' | 'refunded'
@@ -762,7 +763,7 @@ export type Enums<
 export const Constants = {
   public: {
     Enums: {
-      payment_method: ['cash', 'gcash', 'card', 'bank_transfer'],
+      payment_method: ['cash', 'gcash', 'card', 'bank_transfer', 'free'],
       payroll_status: ['open', 'finalized'],
       service_category: ['basic', 'package', 'addon'],
       vehicle_class: ['car', 'motorcycle'],

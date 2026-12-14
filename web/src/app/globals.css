@@ -50,6 +50,11 @@ body {
   overscroll-behavior: none;
 }
 
+/* Edge draws its own reveal eye, which would double the one in ui/Input. */
+input::-ms-reveal {
+  display: none;
+}
+
 /* iOS zooms the page on focusing a field with text under 16px. */
 @media (pointer: coarse) {
   input,

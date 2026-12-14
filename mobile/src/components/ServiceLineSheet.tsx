@@ -7,6 +7,7 @@ import { useEmployees } from '@/lib/queries/employees'
 import { useLineCrew, type ServiceLine, type ServiceTicket } from '@/lib/queries/services'
 import { centavosToPesos, formatPeso, pesosToCentavos } from '@shared/lib/currency'
 import {
+  isFreePayment,
   PAYMENT_LABELS,
   SERVICE_STATUS_LABELS,
   SERVICE_STATUSES,
@@ -136,7 +137,12 @@ export function ServiceLineSheet({
   const parsedPromo = promo.trim() === '' ? 0 : Number(promo)
   const promoValid =
     Number.isFinite(parsedPromo) && parsedPromo >= 0 && parsedPromo <= 100
-  const discountRateBp = promoValid ? clampDiscountBp(percentToBp(parsedPromo)) : 0
+  // Free and a promo do not mix. Saving as Free sends 0, which removes any
+  // promo already on the ticket; the typed value stays in state so switching
+  // back before saving restores it.
+  const free = isFreePayment(payment)
+  const discountRateBp =
+    !free && promoValid ? clampDiscountBp(percentToBp(parsedPromo)) : 0
 
   const lineTotal = unitPriceCentavos * quantity
   // Rounded down, mirroring create_sale.
@@ -151,7 +157,7 @@ export function ServiceLineSheet({
   const paid = share * selectedCrew.length
 
   const ready =
-    priceValid && promoValid && selectedCrew.length > 0 && !busy && !crewLoading
+    priceValid && (free || promoValid) && selectedCrew.length > 0 && !busy && !crewLoading
 
   function save() {
     if (!ready) return
@@ -273,15 +279,24 @@ export function ServiceLineSheet({
                 rewrites every line's discount — never its commission. */}
             <Text style={[boardLabel, styles.section]}>Promo %</Text>
             <TextInput
-              value={promo}
+              value={free ? '' : promo}
               onChangeText={setPromo}
+              editable={!free}
               placeholder="0"
               placeholderTextColor={colors.faint}
               keyboardType="number-pad"
-              style={[styles.input, !promoValid && styles.inputBad]}
+              style={[
+                styles.input,
+                !free && !promoValid && styles.inputBad,
+                free && styles.inputOff,
+              ]}
             />
             <Text style={styles.hint}>
-              Off the customer&rsquo;s total. The crew still earns the full rate.
+              {!free
+                ? 'Off the customer’s total. The crew still earns the full rate.'
+                : line && line.discount_rate_bp > 0
+                  ? `A free wash takes no promo. Saving removes the ${bpToPercent(line.discount_rate_bp)}% on this ticket.`
+                  : 'A free wash takes no promo. The crew still earns the full rate.'}
             </Text>
 
             <Text style={[boardLabel, styles.section]}>Payment method</Text>
@@ -345,8 +360,12 @@ export function ServiceLineSheet({
               </>
             ) : null}
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Line total</Text>
-              <Text style={styles.summaryValue}>{formatPeso(netTotal)}</Text>
+              <Text style={styles.summaryLabel}>
+                {free ? 'Customer pays nothing' : 'Line total'}
+              </Text>
+              <Text style={styles.summaryValue}>
+                {free ? `FREE · worth ${formatPeso(lineTotal)}` : formatPeso(netTotal)}
+              </Text>
             </View>
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>
@@ -366,7 +385,9 @@ export function ServiceLineSheet({
             ) : null}
             <Text style={styles.summaryNote}>
               {status === 'done'
-                ? 'Counts toward sales and the crew’s commission.'
+                ? free
+                  ? 'Counts toward sales and the crew’s commission, but no money is collected.'
+                  : 'Counts toward sales and the crew’s commission.'
                 : status === 'pending'
                   ? 'Work in progress — counts toward neither until it is marked done.'
                   : 'Refunded — stays on the ticket, but the money does not count.'}
@@ -414,6 +435,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   inputBad: { borderColor: colors.red },
+  inputOff: { opacity: 0.5 },
   struck: {
     color: colors.faint,
     fontSize: 13,

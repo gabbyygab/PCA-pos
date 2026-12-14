@@ -23,10 +23,15 @@ import {
   percentToBp,
   type CartLine,
 } from '@shared/lib/pricing'
-import { PAYMENT_LABELS, type PaymentMethod } from '@shared/lib/domain'
+import { isFreePayment, PAYMENT_LABELS, type PaymentMethod } from '@shared/lib/domain'
 import { colors, boardHead, boardLabel, radius, TAP } from '@/theme'
 
-const PAYMENTS: PaymentMethod[] = ['cash', 'gcash', 'card', 'bank_transfer']
+function dayKey(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+const PAYMENTS: PaymentMethod[] = ['cash', 'gcash', 'card', 'bank_transfer', 'free']
 
 interface CartSheetProps {
   visible: boolean
@@ -34,6 +39,8 @@ interface CartSheetProps {
   sizeLabel: string | null
   crewNames: string[]
   crewSize: number
+  /** A past day (`yyyy-mm-dd`) to record the sale on, or null for today. */
+  soldOn: string | null
   payment: PaymentMethod
   plate: string
   /** What the vehicle is — "Toyota Vios". Free text, optional. */
@@ -42,6 +49,7 @@ interface CartSheetProps {
   discountRateBp: number
   saving: boolean
   onClose: () => void
+  onSoldOnChange: (day: string | null) => void
   onPaymentChange: (p: PaymentMethod) => void
   onPlateChange: (v: string) => void
   onVehicleNoteChange: (v: string) => void
@@ -71,12 +79,14 @@ export function CartSheet({
   sizeLabel,
   crewNames,
   crewSize,
+  soldOn,
   payment,
   plate,
   vehicleNote,
   discountRateBp,
   saving,
   onClose,
+  onSoldOnChange,
   onPaymentChange,
   onPlateChange,
   onVehicleNoteChange,
@@ -88,13 +98,28 @@ export function CartSheet({
 }: CartSheetProps) {
   const scrollRef = useRef<ScrollView>(null)
 
+  // Stepped a day at a time: a backdated sale is nearly always yesterday, and a
+  // calendar would need a native dependency.
+  const today = dayKey(new Date())
+  const day = soldOn ?? today
+  const stepDay = (delta: number) => {
+    const d = new Date(`${day}T12:00:00`)
+    d.setDate(d.getDate() + delta)
+    const next = dayKey(d)
+    onSoldOnChange(next < today ? next : null)
+  }
+
   const total = cartTotal(lines)
   // Off the UNDISCOUNTED cart, deliberately: the promo is the shop's
   // concession to the customer, never the crew's. Postgres applies the same
   // rule, so this preview matches what the sale stores.
-  const discount = cartDiscount(lines, discountRateBp)
-  const netTotal = cartNetTotal(lines, discountRateBp)
-  const promoOn = hasPromo(discountRateBp)
+  // A free car has nothing to discount: it keeps its full price, and only the
+  // money is missing.
+  const free = isFreePayment(payment)
+  const rateBp = free ? 0 : discountRateBp
+  const discount = cartDiscount(lines, rateBp)
+  const netTotal = cartNetTotal(lines, rateBp)
+  const promoOn = hasPromo(rateBp)
   const paid = crewSize > 0 ? cartCommissionPaid(lines, crewSize) : 0
   const each = crewSize > 0 ? cartShare(lines, crewSize) : 0
 
@@ -163,6 +188,34 @@ export function CartSheet({
           ))
         )}
 
+        <Text style={[boardLabel, styles.section]}>Date</Text>
+        <View style={styles.dateRow}>
+          <Pressable
+            onPress={() => stepDay(-1)}
+            style={styles.step}
+            accessibilityLabel="Previous day"
+          >
+            <Text style={styles.stepText}>{'\u2039'}</Text>
+          </Pressable>
+          <Text style={styles.dateText}>
+            {soldOn ? '' : 'Today \u00b7 '}
+            {new Date(`${day}T12:00:00`).toDateString()}
+          </Text>
+          <Pressable
+            onPress={() => stepDay(1)}
+            disabled={!soldOn}
+            style={[styles.step, !soldOn && styles.inputOff]}
+            accessibilityLabel="Next day"
+          >
+            <Text style={styles.stepText}>{'\u203a'}</Text>
+          </Pressable>
+        </View>
+        {soldOn ? (
+          <Text style={styles.dateWarn}>
+            Not today. It starts as In progress, and only the owner can see it or mark it done.
+          </Text>
+        ) : null}
+
         <Text style={[boardLabel, styles.section]}>Crew</Text>
         <Pressable onPress={onPickCrew} style={styles.crewBtn}>
           <Text
@@ -229,7 +282,8 @@ export function CartSheet({
             typed while reading the total back to the customer. */}
         <Text style={[boardLabel, styles.section]}>Promo % (optional)</Text>
         <TextInput
-          value={discountRateBp === 0 ? '' : String(bpToPercent(discountRateBp))}
+          value={rateBp === 0 ? '' : String(bpToPercent(rateBp))}
+          editable={!free}
           onChangeText={(raw) => {
             const text = raw.trim()
             if (text === '') return onDiscountChange(0)
@@ -239,10 +293,10 @@ export function CartSheet({
             // a total the RPC would refuse to write.
             onDiscountChange(clampDiscountBp(percentToBp(Math.min(Math.max(pct, 0), 100))))
           }}
-          placeholder="0"
+          placeholder={free ? 'Not available on a free wash' : '0'}
           placeholderTextColor={colors.faint}
           keyboardType="number-pad"
-          style={styles.input}
+          style={[styles.input, free && styles.inputOff]}
           returnKeyType="done"
           onFocus={() =>
             setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 180)
@@ -258,16 +312,22 @@ export function CartSheet({
               <Text style={styles.struck}>{formatPeso(total)}</Text>
             </View>
             <View style={styles.totalRow}>
-              <Text style={styles.subLabel}>Promo ({bpToPercent(discountRateBp)}%)</Text>
+              <Text style={styles.subLabel}>Promo ({bpToPercent(rateBp)}%)</Text>
               <Text style={styles.promoValue}>-{formatPeso(discount)}</Text>
             </View>
           </>
         ) : null}
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>{free ? 'Customer pays nothing' : 'Total'}</Text>
           {/* What the customer owes, promo already taken off. */}
-          <Text style={styles.totalValue}>{formatPeso(netTotal)}</Text>
+          <Text style={styles.totalValue}>{free ? 'FREE' : formatPeso(netTotal)}</Text>
         </View>
+        {free ? (
+          <View style={styles.totalRow}>
+            <Text style={styles.subLabel}>Value of services</Text>
+            <Text style={styles.subValue}>worth {formatPeso(total)}</Text>
+          </View>
+        ) : null}
         <View style={styles.totalRow}>
           <Text style={styles.subLabel}>
             Commission{crewSize > 1 ? ` · ${crewSize} split` : ''}
@@ -281,7 +341,9 @@ export function CartSheet({
       </View>
 
       <Button
-        label={saving ? 'Saving…' : 'Save sale'}
+        label={
+          saving ? 'Saving…' : free ? `Save FREE · worth ${formatPeso(total)}` : 'Save sale'
+        }
         onPress={onSubmit}
         disabled={!ready}
         loading={saving}
@@ -389,6 +451,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 15,
   },
+  inputOff: { opacity: 0.5 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dateText: {
+    flex: 1,
+    textAlign: 'center',
+    color: colors.chalk,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  dateWarn: { color: colors.red, fontSize: 11, marginTop: 6 },
   totals: {
     borderTopWidth: 1,
     borderColor: colors.line,

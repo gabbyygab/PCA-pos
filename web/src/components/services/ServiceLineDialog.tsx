@@ -16,6 +16,7 @@ import {
   PAYMENT_LABELS,
   SERVICE_STATUS_LABELS,
   SERVICE_STATUSES,
+  isFreePayment,
   type PaymentMethod,
   type ServiceStatus,
 } from '@shared/lib/domain'
@@ -118,7 +119,10 @@ export function ServiceLineDialog({
   const priceValid = price.trim() !== '' && Number.isFinite(parsedPrice) && parsedPrice >= 0
   const unitPriceCentavos = priceValid ? pesosToCentavos(parsedPrice) : line.unit_price_centavos
 
-  const parsedPromo = promo.trim() === '' ? 0 : Number(promo)
+  // A free car takes no promo, so picking Free zeroes it on save. The typed
+  // value is kept in case the payment method is switched back before then.
+  const free = isFreePayment(payment)
+  const parsedPromo = free || promo.trim() === '' ? 0 : Number(promo)
   const promoValid =
     Number.isFinite(parsedPromo) && parsedPromo >= 0 && parsedPromo <= 100
   const discountRateBp = promoValid ? clampDiscountBp(percentToBp(parsedPromo)) : 0
@@ -296,7 +300,13 @@ export function ServiceLineDialog({
             label="Promo"
             htmlFor="ticket-promo"
             error={promoValid ? undefined : 'Enter 0 to 100.'}
-            hint="Off the customer's total. The crew still earns the full rate."
+            hint={
+              free
+                ? `No promo on a free car.${
+                    line.discount_rate_bp > 0 ? ' Saving removes the current one.' : ''
+                  }`
+                : "Off the customer's total. The crew still earns the full rate."
+            }
           >
             <div className="relative">
               <Input
@@ -307,7 +317,8 @@ export function ServiceLineDialog({
                 max={100}
                 step={1}
                 className="pr-7"
-                value={promo}
+                disabled={free}
+                value={free ? '' : promo}
                 onChange={(e) => setPromo(e.target.value)}
                 placeholder="0"
               />
@@ -376,7 +387,7 @@ export function ServiceLineDialog({
               discountRateBp > 0 && 'mt-1.5'
             )}
           >
-            <dt className="text-faint">Line total</dt>
+            <dt className="text-faint">{free ? 'Line value' : 'Line total'}</dt>
             <dd className="tnum font-bold text-chalk">{formatPeso(netTotal)}</dd>
           </div>
           <div className="mt-1.5 flex items-baseline justify-between">
@@ -392,6 +403,11 @@ export function ServiceLineDialog({
               The cut is {formatRate(line.commission_rate_bp)} of the{' '}
               {formatPeso(lineTotal)} pre-promo price — a discount never comes out
               of the crew&rsquo;s pay.
+            </p>
+          ) : null}
+          {free ? (
+            <p className="mt-1.5 text-[11px] font-semibold text-red">
+              Free car — the customer pays nothing.
             </p>
           ) : null}
           <p className="mt-2 border-t border-line pt-2 text-[11px] text-faint">
