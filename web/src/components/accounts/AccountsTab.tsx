@@ -45,8 +45,8 @@ export function AccountsTab() {
   const others = (accounts ?? []).filter((a) => !a.is_self)
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-line px-6 pb-5 pt-5">
+    <div className="flex h-full flex-col overflow-hidden pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
+      <header className="border-b border-line px-4 pb-5 pt-5 md:px-6">
         <SlashRule className="mb-3" />
         <h1 className="board-head text-2xl text-chalk">Accounts</h1>
         <p className="mt-1 text-xs text-muted">
@@ -54,7 +54,7 @@ export function AccountsTab() {
         </p>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
         <div className="mx-auto flex max-w-2xl flex-col gap-5">
           <Panel>
             <PanelHeader
@@ -188,6 +188,7 @@ function OwnPasswordModal({ email, onClose }: { email: string; onClose: () => vo
         <div className="flex flex-col gap-3">
           <Field label="Current password" htmlFor="own-current">
             <Input
+              className="pointer-coarse:h-11 [&>input]:h-full"
               id="own-current"
               type="password"
               autoComplete="current-password"
@@ -202,6 +203,7 @@ function OwnPasswordModal({ email, onClose }: { email: string; onClose: () => vo
 
           <Field label="New password" htmlFor="own-next" hint={`At least ${MIN_LENGTH} characters.`}>
             <Input
+              className="pointer-coarse:h-11 [&>input]:h-full"
               id="own-next"
               type="password"
               autoComplete="new-password"
@@ -216,6 +218,7 @@ function OwnPasswordModal({ email, onClose }: { email: string; onClose: () => vo
 
           <Field label="Confirm new password" htmlFor="own-confirm" error={error ?? undefined}>
             <Input
+              className="pointer-coarse:h-11 [&>input]:h-full"
               id="own-confirm"
               type="password"
               autoComplete="new-password"
@@ -305,6 +308,7 @@ function OtherPasswordModal({
             hint={`At least ${MIN_LENGTH} characters.`}
           >
             <Input
+              className="pointer-coarse:h-11 [&>input]:h-full"
               id="other-next"
               type="password"
               autoComplete="new-password"
@@ -319,6 +323,7 @@ function OtherPasswordModal({
 
           <Field label="Confirm new password" htmlFor="other-confirm" error={error ?? undefined}>
             <Input
+              className="pointer-coarse:h-11 [&>input]:h-full"
               id="other-confirm"
               type="password"
               autoComplete="new-password"

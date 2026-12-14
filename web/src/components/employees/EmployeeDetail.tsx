@@ -68,7 +68,7 @@ export function EmployeeDetail({ employeeId }: { employeeId: string }) {
         <Bucket label="Last 90 days" bucket={data.window} hint="Rolling" />
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
         <Mini label="Avg cut / car" value={formatPeso(data.averageCutCentavos)} />
         <Mini label="Avg ticket" value={formatPeso(data.averageTicketCentavos)} />
         <Mini label="Busiest day" value={peakDay ?? '—'} />
@@ -80,7 +80,7 @@ export function EmployeeDetail({ employeeId }: { employeeId: string }) {
         />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         <Card title="Top services" hint="By cars worked, last 90 days">
           <ul className="divide-y divide-line">
             {data.topServices.map((service) => (
@@ -133,7 +133,7 @@ export function EmployeeDetail({ employeeId }: { employeeId: string }) {
           {data.recentSales.map((sale) => (
             <li key={sale.saleId} className="flex items-start justify-between gap-3 px-3 py-2.5">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-chalk">
+                <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-chalk">
                   {sale.vehicleClass === 'car' ? <Car size={12} /> : <Bike size={12} />}
                   {sale.size}
                   {sale.plateNumber ? (

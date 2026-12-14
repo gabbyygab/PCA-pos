@@ -26,7 +26,7 @@ export function ServiceGrid({
   isAvailable,
 }: ServiceGridProps) {
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-7 max-lg:gap-5">
       {ORDER.map((category) => {
         const group = services.filter((s) => s.category === category)
         if (group.length === 0) return null
@@ -38,7 +38,7 @@ export function ServiceGrid({
               <div className="h-px flex-1 bg-line" />
             </div>
 
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] sm:gap-3">
               {group.map((service) => {
                 const available = isAvailable(service)
                 const price = sizeId ? resolvePrice(service, sizeId) : null
@@ -85,7 +85,7 @@ export function ServiceGrid({
                       ) : null}
                     </div>
 
-                    <div className="mt-3 flex items-end justify-between gap-2">
+                    <div className="mt-3 flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
                       <span className="tnum text-base font-bold text-chalk">
                         {service.is_open_price
                           ? 'Open price'

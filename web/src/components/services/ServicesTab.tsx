@@ -346,8 +346,9 @@ export function ServicesTab() {
     deleteLines.isPending
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-line px-4 pb-4 pt-5 sm:px-6">
+    // On a phone the whole tab scrolls: the filters alone would otherwise fill the screen.
+    <div className="flex h-full flex-col overflow-y-auto md:overflow-hidden">
+      <header className="shrink-0 border-b border-line px-4 pb-4 pt-5 sm:px-6">
         <SlashRule className="mb-3" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -368,7 +369,7 @@ export function ServicesTab() {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <p className="text-xs text-faint">
               {isToday ? 'Today' : ''}{' '}
               <span className="text-muted">
@@ -384,6 +385,7 @@ export function ServicesTab() {
             <Button
               size="sm"
               variant="primary"
+              className="pointer-coarse:h-11"
               onClick={onExport}
               disabled={!data || isLoading || tickets.length === 0}
             >
@@ -394,7 +396,7 @@ export function ServicesTab() {
         </div>
 
         {canChangeDay ? (
-          <div className="mt-3 flex flex-wrap items-end gap-3">
+          <div className="mt-3 flex flex-wrap items-end gap-3 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input]:h-11">
             <DateField
               id="services-from"
               label="From"
@@ -432,7 +434,7 @@ export function ServicesTab() {
         ) : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 sm:max-w-xs">
+          <div className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
             <Search
               size={14}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
@@ -442,7 +444,7 @@ export function ServicesTab() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Vehicle, plate, receipt, service, crew"
               className={cn(
-                'w-full rounded-lg border border-line bg-surface py-2.5 pl-9 pr-3 text-sm text-chalk',
+                'w-full rounded-lg border border-line bg-surface py-2.5 pl-9 pr-3 text-sm text-chalk pointer-coarse:min-h-11',
                 'placeholder:text-faint focus:border-line-strong focus:outline-none'
               )}
             />
@@ -478,7 +480,7 @@ export function ServicesTab() {
               key={method}
               onClick={() => setFilters((f) => ({ ...f, payment: method }))}
               className={cn(
-                'rounded-lg border px-3 py-1.5 text-[11px] font-semibold',
+                'rounded-lg border px-3 py-1.5 text-[11px] font-semibold pointer-coarse:min-h-11',
                 'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                 'active:scale-[0.97]',
                 filters.payment === method
@@ -495,7 +497,7 @@ export function ServicesTab() {
       {/* The batch bar only exists while something is ticked, so it never takes
           room from the record in the ordinary case. */}
       {canDelete && effectiveSelection.size > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-4 py-2.5 sm:px-6">
+        <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-4 py-2.5 sm:px-6 md:static">
           <p className="text-xs font-semibold text-chalk">
             {effectiveSelection.size} selected
           </p>
@@ -503,18 +505,19 @@ export function ServicesTab() {
             onClick={() =>
               setSelected(allVisibleSelected ? new Set() : new Set(visibleIds))
             }
-            className="text-[11px] font-semibold text-muted hover:text-chalk"
+            className="text-[11px] font-semibold text-muted hover:text-chalk pointer-coarse:min-h-11"
           >
             {allVisibleSelected ? 'Clear all' : `Select all ${visibleIds.length}`}
           </button>
           <div className="ml-auto flex gap-2">
-            <Button size="sm" onClick={markSelectedDone} disabled={busy}>
+            <Button size="sm" className="pointer-coarse:h-11" onClick={markSelectedDone} disabled={busy}>
               <CheckCircle2 size={13} />
               Mark done
             </Button>
             <Button
               size="sm"
               variant="danger"
+              className="pointer-coarse:h-11"
               onClick={() => setConfirmingDelete(true)}
               disabled={busy}
             >
@@ -525,7 +528,7 @@ export function ServicesTab() {
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+      <div className="shrink-0 px-4 py-4 sm:px-6 sm:py-5 md:min-h-0 md:flex-1 md:shrink md:overflow-y-auto">
         {rangeError ? (
           <Panel className="p-6">
             <p className="text-sm text-muted">Pick a valid date range to see the record.</p>
@@ -667,7 +670,7 @@ function TicketCard({
             .join(' · ') || undefined
         }
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {/* The struck-through line is easy to miss on a long ticket, so the
                 card says up front that money came back off it. */}
             {refundedCount > 0 ? (
@@ -733,13 +736,16 @@ function LineRow({
       )}
     >
       {selectable ? (
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={onToggleSelect}
-          aria-label={`Select ${line.service_name}`}
-          className="size-4 shrink-0 accent-red"
-        />
+        // The label is the touch target; the box itself stays small.
+        <label className="flex shrink-0 cursor-pointer items-center justify-center pointer-coarse:-mx-3 pointer-coarse:size-11">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={onToggleSelect}
+            aria-label={`Select ${line.service_name}`}
+            className="size-4 shrink-0 accent-red"
+          />
+        </label>
       ) : null}
 
       {/* The name is the affordance for the modal: a whole row that opened a
@@ -747,11 +753,11 @@ function LineRow({
       <button
         onClick={onEdit}
         disabled={disabled}
-        className="min-w-0 flex-1 text-left disabled:pointer-events-none"
+        className="min-w-0 flex-1 text-left disabled:pointer-events-none pointer-coarse:min-h-11"
       >
         <p
           className={cn(
-            'flex items-center gap-1.5 truncate text-sm text-chalk',
+            'flex items-center gap-1.5 text-sm text-chalk md:truncate',
             refunded && 'text-muted line-through decoration-red/70'
           )}
         >
@@ -859,7 +865,7 @@ function LineAction({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-semibold sm:flex-none',
+        'flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-semibold pointer-coarse:min-h-11 sm:flex-none',
         'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
         'active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40',
         active
@@ -889,7 +895,7 @@ function FilterChip({
     <button
       onClick={onClick}
       className={cn(
-        'rounded-lg border px-3 py-2 text-[11px] font-semibold',
+        'rounded-lg border px-3 py-2 text-[11px] font-semibold pointer-coarse:min-h-11',
         'transition-colors duration-150 [transition-timing-function:var(--ease-out-strong)]',
         active
           ? tone === 'refunded'
@@ -920,7 +926,7 @@ function DayArrow({
       disabled={disabled}
       aria-label={label}
       className={cn(
-        'flex size-8 items-center justify-center rounded-lg border border-line bg-surface text-muted',
+        'flex size-8 items-center justify-center rounded-lg border border-line bg-surface text-muted pointer-coarse:size-11',
         'transition-colors duration-150 hover:border-line-strong hover:text-chalk',
         'disabled:pointer-events-none disabled:opacity-30'
       )}

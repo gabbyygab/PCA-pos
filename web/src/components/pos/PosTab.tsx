@@ -23,7 +23,9 @@ import {
   type VehicleClass,
   type VehicleSizeRow,
 } from '@shared/lib/domain'
+import { formatPeso } from '@shared/lib/currency'
 import {
+  cartNetTotal,
   isAvailableAtSize,
   isCustomLine,
   newCustomLineId,
@@ -47,6 +49,8 @@ export function PosTab() {
   const [openPriceFor, setOpenPriceFor] = useState<CatalogService | null>(null)
   const [customOpen, setCustomOpen] = useState(false)
   const [query, setQuery] = useState('')
+  /** Below `lg` the cart is a sheet over the grid rather than a sidebar. */
+  const [cartOpen, setCartOpen] = useState(false)
   const [category, setCategory] = useState<ServiceCategory | 'all'>('all')
   const [offeredOnly, setOfferedOnly] = useState(false)
 
@@ -230,6 +234,7 @@ export function PosTab() {
         tone: 'success',
       })
       reset()
+      setCartOpen(false)
     } catch (error) {
       toast({
         message: 'Could not save the sale',
@@ -239,15 +244,17 @@ export function PosTab() {
     }
   }
 
-  return (
-    <div className="flex h-full">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="border-b border-line px-6 pb-4 pt-5">
-          <SlashRule className="mb-3" />
-          <h1 className="board-head text-2xl text-chalk">Ring Up</h1>
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0)
 
-          <div className="mt-4 flex flex-wrap items-center gap-6">
-            <div className="flex gap-2">
+  return (
+    <div className="flex h-full flex-col lg:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="border-b border-line px-6 pb-4 pt-5 max-lg:px-3 max-lg:pb-3 max-lg:pt-3">
+          <SlashRule className="mb-3 max-sm:hidden" />
+          <h1 className="board-head text-2xl text-chalk max-sm:sr-only">Ring Up</h1>
+
+          <div className="mt-4 flex flex-wrap items-center gap-6 max-lg:gap-2 max-sm:mt-0">
+            <div className="flex gap-2 max-sm:w-full">
               {(
                 [
                   { id: 'car', label: 'Car', icon: Car },
@@ -259,6 +266,7 @@ export function PosTab() {
                   onClick={() => switchClass(id)}
                   className={cn(
                     'flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold',
+                    'max-sm:flex-1 max-sm:justify-center pointer-coarse:min-h-11',
                     'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                     'active:scale-[0.97]',
                     vehicleClass === id
@@ -272,7 +280,7 @@ export function PosTab() {
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:flex-nowrap max-lg:overflow-x-auto">
               {sizes.length === 0 ? (
                 <p className="text-xs text-faint">
                   No {vehicleClass === 'car' ? 'car' : 'motorcycle'} sizes yet — add
@@ -286,6 +294,7 @@ export function PosTab() {
                   title={s.description ?? s.label}
                   className={cn(
                     'min-w-[4.25rem] rounded-lg border px-3 py-2 text-center',
+                    'max-lg:shrink-0 pointer-coarse:min-h-11',
                     'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                     'active:scale-[0.97]',
                     size?.id === s.id
@@ -295,7 +304,7 @@ export function PosTab() {
                 >
                   <span className="board-label block text-xs">{s.label}</span>
                   {s.description ? (
-                    <span className="mt-0.5 block truncate text-[10px] text-faint">
+                    <span className="mt-0.5 block truncate text-[10px] text-faint max-sm:hidden">
                       {s.description}
                     </span>
                   ) : null}
@@ -304,8 +313,8 @@ export function PosTab() {
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[14rem] flex-1">
+          <div className="mt-3 flex flex-wrap items-center gap-2 max-lg:mt-2">
+            <div className="relative min-w-[14rem] flex-1 max-sm:min-w-full">
               <Search
                 size={14}
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
@@ -318,7 +327,7 @@ export function PosTab() {
                 placeholder="Search services or inclusions…"
                 aria-label="Search services"
                 className={cn(
-                  'h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-8 text-sm text-chalk',
+                  'h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-8 text-sm text-chalk pointer-coarse:h-11',
                   'placeholder:text-faint focus:border-red focus:outline-none',
                   'transition-colors duration-150'
                 )}
@@ -328,20 +337,21 @@ export function PosTab() {
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-faint hover:text-chalk"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-faint hover:text-chalk pointer-coarse:right-0 pointer-coarse:p-3.5"
                 >
                   <X size={13} />
                 </button>
               ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 max-lg:w-full max-lg:flex-nowrap max-lg:overflow-x-auto">
               {(['all', ...CATEGORY_ORDER] as const).map((id) => (
                 <button
                   key={id}
                   onClick={() => setCategory(id)}
                   className={cn(
                     'rounded-lg border px-3 py-1.5 text-xs font-semibold',
+                    'max-lg:shrink-0 max-lg:whitespace-nowrap pointer-coarse:min-h-11',
                     'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                     'active:scale-[0.97]',
                     category === id
@@ -358,6 +368,7 @@ export function PosTab() {
                 title="Hide services with no price at the selected size"
                 className={cn(
                   'rounded-lg border px-3 py-1.5 text-xs font-semibold',
+                    'max-lg:shrink-0 max-lg:whitespace-nowrap pointer-coarse:min-h-11',
                   'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                   'active:scale-[0.97]',
                   offeredOnly
@@ -371,7 +382,7 @@ export function PosTab() {
               {filtered ? (
                 <button
                   onClick={clearFilters}
-                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-faint hover:text-chalk"
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-faint hover:text-chalk max-lg:shrink-0 max-lg:whitespace-nowrap pointer-coarse:min-h-11"
                 >
                   Clear
                 </button>
@@ -388,7 +399,8 @@ export function PosTab() {
                 className={cn(
                   'flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 py-1.5 text-xs font-semibold text-muted',
                   'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
-                  'hover:border-red hover:text-chalk active:scale-[0.97]'
+                  'hover:border-red hover:text-chalk active:scale-[0.97]',
+                  'max-lg:shrink-0 max-lg:whitespace-nowrap pointer-coarse:min-h-11'
                 )}
               >
                 <Plus size={13} />
@@ -398,7 +410,7 @@ export function PosTab() {
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-lg:px-3 max-lg:py-3">
           {isLoading ? (
             // Tiles where the tiles are about to be, so the board does not
             // reflow under the cursor when the catalog lands.
@@ -427,7 +439,29 @@ export function PosTab() {
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={() => setCartOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={cartOpen}
+        className="flex min-h-14 shrink-0 items-center gap-3 border-t border-line bg-surface px-4 text-left lg:hidden"
+      >
+        <span className="board-label flex-1 text-[11px] text-muted">
+          {itemCount === 0
+            ? 'Cart empty'
+            : `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`}
+        </span>
+        <span className="tnum text-xl font-extrabold text-red">
+          {formatPeso(cartNetTotal(lines, discountRateBp))}
+        </span>
+        <span className="board-label rounded-lg bg-red px-3 py-2 text-[11px] text-white">
+          View cart
+        </span>
+      </button>
+
       <Cart
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
         lines={lines}
         sizeLabel={size?.label ?? null}
         employees={employees ?? []}

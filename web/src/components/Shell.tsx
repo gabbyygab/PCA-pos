@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import {
   BarChart3,
   CalendarClock,
   LogOut,
+  Menu,
   ClipboardList,
   Receipt,
   Settings2,
@@ -14,6 +15,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/lib/auth/session'
 import { PosTab } from '@/components/pos/PosTab'
@@ -24,7 +26,7 @@ import { EmployeesTab } from '@/components/employees/EmployeesTab'
 import { ExpensesTab } from '@/components/expenses/ExpensesTab'
 import { SettingsTab } from '@/components/settings/SettingsTab'
 import { AccountsTab } from '@/components/accounts/AccountsTab'
-import { ConfirmModal } from '@/components/ui/Modal'
+import { ConfirmModal, Modal } from '@/components/ui/Modal'
 import { Badge, formatBadgeCount } from '@/components/ui/Badge'
 import { useDayAttention, useSeenMarker } from '@/lib/queries/attention'
 
@@ -38,7 +40,17 @@ type TabId =
   | 'settings'
   | 'accounts'
 
-const TABS: { id: TabId; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
+/**
+ * What a cashier is shown: the same three screens as the phone app. This is a
+ * convenience, not the boundary -- RLS is what actually stops a cashier reading
+ * payroll or reports.
+ */
+const CASHIER_TABS: TabId[] = ['pos', 'services', 'expenses']
+
+/** Tabs that get their own slot on a phone; the rest sit behind "More". */
+const PHONE_PRIMARY: TabId[] = ['pos', 'services', 'expenses', 'reports']
+
+const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'pos', label: 'POS', icon: ShoppingCart },
   // Directly after POS: a sale is rung up, then worked. This is the screen the
   // crew returns to all day to close lines out.
@@ -52,9 +64,8 @@ const TABS: { id: TabId; label: string; icon: LucideIcon; ownerOnly?: boolean }[
   // Labelled for what it edits — the price board — since "Services" is now the
   // record of work done.
   { id: 'settings', label: 'Price Board', icon: Settings2 },
-  // Last, and owner-only: the sign-in credentials themselves. A cashier has
-  // no business here, and `list_accounts` would refuse them anyway.
-  { id: 'accounts', label: 'Accounts', icon: ShieldCheck, ownerOnly: true },
+  // Last: the sign-in credentials themselves.
+  { id: 'accounts', label: 'Accounts', icon: ShieldCheck },
 ]
 
 export function Shell() {
@@ -62,7 +73,12 @@ export function Shell() {
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const { email, isOwner, signOut } = useSession()
-  const tabs = TABS.filter((t) => !t.ownerOnly || isOwner)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const queryClient = useQueryClient()
+  const tabs = isOwner ? TABS : TABS.filter((t) => CASHIER_TABS.includes(t.id))
+  const primary = tabs.filter((t) => PHONE_PRIMARY.includes(t.id))
+  const overflow = tabs.filter((t) => !PHONE_PRIMARY.includes(t.id))
+  const overflowActive = overflow.some((t) => t.id === tab)
 
   // One badge, two signals: the number is today's unfinished work, and the dot
   // means some of it landed since this device last opened the tab. The count
@@ -74,6 +90,7 @@ export function Shell() {
 
   function openTab(id: TabId) {
     setTab(id)
+    setMenuOpen(false)
     if (id === 'services') markSeen()
   }
 
@@ -81,6 +98,9 @@ export function Shell() {
     setSigningOut(true)
     try {
       await signOut()
+      // The next sign-in may be a different role on the same browser; it must
+      // not be shown rows cached under this one.
+      queryClient.clear()
     } finally {
       // The session listener swaps this whole tree out on success, so this
       // only matters when sign-out failed and the modal is still standing.
@@ -89,9 +109,16 @@ export function Shell() {
     }
   }
 
+  const badge = (id: TabId) =>
+    id === 'services' && attention && attention.pending > 0 ? (
+      <Badge dot={hasUnseen} label={`${attention.pending} services still to do today`}>
+        {formatBadgeCount(attention.pending)}
+      </Badge>
+    ) : null
+
   return (
-    <div className="flex h-full">
-      <nav className="flex w-[13.5rem] shrink-0 flex-col border-r border-line bg-surface">
+    <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] md:flex-row">
+      <nav className="hidden w-[13.5rem] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface md:flex">
         <div className="flex items-center gap-3 px-4 py-5">
           {/*
            * The mark is a badge on a white square, so it gets a light plate to
@@ -139,11 +166,7 @@ export function Shell() {
                 />
                 <Icon size={17} className={active ? 'text-red' : ''} />
                 <span className="board-label flex-1 text-[11px]">{t.label}</span>
-                {t.id === 'services' && attention && attention.pending > 0 ? (
-                  <Badge dot={hasUnseen} label={`${attention.pending} services still to do today`}>
-                    {formatBadgeCount(attention.pending)}
-                  </Badge>
-                ) : null}
+                {badge(t.id)}
               </button>
             )
           })}
@@ -170,16 +193,84 @@ export function Shell() {
         </div>
       </nav>
 
-      <main className="min-w-0 flex-1 overflow-hidden">
-        {tab === 'pos' && <PosTab />}
+      <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        {/* The POS stays mounted so a glance at another tab does not throw an
+            in-progress sale away, as in the phone app. */}
+        <div className={cn('h-full', tab !== 'pos' && 'hidden')}>
+          <PosTab />
+        </div>
         {tab === 'services' && <ServicesTab />}
-        {tab === 'payroll' && <PayrollTab />}
         {tab === 'expenses' && <ExpensesTab />}
-        {tab === 'reports' && <ReportsTab />}
-        {tab === 'employees' && <EmployeesTab />}
-        {tab === 'settings' && <SettingsTab />}
-        {tab === 'accounts' && <AccountsTab />}
+        {isOwner && (
+          <>
+            {tab === 'payroll' && <PayrollTab />}
+            {tab === 'reports' && <ReportsTab />}
+            {tab === 'employees' && <EmployeesTab />}
+            {tab === 'settings' && <SettingsTab />}
+            {tab === 'accounts' && <AccountsTab />}
+          </>
+        )}
       </main>
+
+      <nav className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+        {primary.map((t) => {
+          const Icon = t.icon
+          return (
+            <PhoneTab
+              key={t.id}
+              label={t.label}
+              active={t.id === tab}
+              onClick={() => openTab(t.id)}
+              icon={<Icon size={20} />}
+              badge={badge(t.id)}
+            />
+          )
+        })}
+        <PhoneTab
+          label={isOwner ? 'More' : 'Account'}
+          active={overflowActive}
+          onClick={() => setMenuOpen(true)}
+          icon={<Menu size={20} />}
+        />
+      </nav>
+
+      {menuOpen ? (
+        <Modal
+          title={isOwner ? 'More' : 'Account'}
+          hint={`${email ?? 'Signed in'} · ${isOwner ? 'Owner' : 'Cashier'}`}
+          onClose={() => setMenuOpen(false)}
+        >
+          <div className="mt-4 flex flex-col gap-1">
+            {overflow.map((t) => {
+              const Icon = t.icon
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => openTab(t.id)}
+                  aria-current={t.id === tab ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-12 items-center gap-3 rounded-lg px-3 text-left',
+                    t.id === tab ? 'bg-surface-2 text-chalk' : 'text-muted'
+                  )}
+                >
+                  <Icon size={18} className={t.id === tab ? 'text-red' : ''} />
+                  <span className="board-label text-xs">{t.label}</span>
+                </button>
+              )
+            })}
+            <button
+              onClick={() => {
+                setMenuOpen(false)
+                setConfirmingSignOut(true)
+              }}
+              className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-left text-red"
+            >
+              <LogOut size={18} />
+              <span className="board-label text-xs">Sign out</span>
+            </button>
+          </div>
+        </Modal>
+      ) : null}
 
       {confirmingSignOut ? (
         <ConfirmModal
@@ -193,5 +284,37 @@ export function Shell() {
         />
       ) : null}
     </div>
+  )
+}
+
+function PhoneTab({
+  label,
+  active,
+  onClick,
+  icon,
+  badge,
+}: {
+  label: string
+  active: boolean
+  onClick: () => void
+  icon: ReactNode
+  badge?: ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1',
+        active ? 'text-chalk' : 'text-muted'
+      )}
+    >
+      <span
+        className={cn('absolute top-0 h-[3px] w-6 rounded-b bg-red', !active && 'opacity-0')}
+      />
+      <span className={active ? 'text-red' : undefined}>{icon}</span>
+      <span className="board-label text-[10px]">{label}</span>
+      {badge ? <span className="absolute left-1/2 top-1 ml-2">{badge}</span> : null}
+    </button>
   )
 }

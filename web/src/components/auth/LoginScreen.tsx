@@ -45,8 +45,8 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="flex h-full items-center justify-center px-6">
-      <div className="w-full max-w-sm">
+    <div className="flex h-full overflow-y-auto px-6 py-6">
+      <div className="m-auto w-full max-w-sm">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
             <Image

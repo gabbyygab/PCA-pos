@@ -93,8 +93,8 @@ export function EmployeesTab() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-line px-6 pb-4 pt-5">
+    <div className="flex h-full flex-col overflow-hidden pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
+      <header className="border-b border-line px-4 pb-4 pt-5 md:px-6">
         <SlashRule className="mb-3" />
         <h1 className="board-head text-2xl text-chalk">Employees</h1>
         <p className="mt-1 text-xs text-muted">
@@ -102,7 +102,7 @@ export function EmployeesTab() {
         </p>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
         <div className="mx-auto max-w-4xl">
           <Panel className="mb-4 p-4">
             <label className="board-label block text-[10px] text-faint">Add employee</label>
@@ -113,7 +113,7 @@ export function EmployeesTab() {
                 onKeyDown={(e) => e.key === 'Enter' && add()}
                 placeholder="Name"
                 aria-label="Employee name"
-                className="flex-1"
+                className="flex-1 pointer-coarse:h-11 [&>input]:h-full"
               />
               <Button variant="primary" onClick={add} disabled={!name.trim() || create.isPending}>
                 <UserPlus size={15} />
@@ -259,7 +259,7 @@ export function EmployeesTab() {
           // Wider than the default dialog: the detail carries a stat grid, and
           // the body scrolls on its own so a long sale list never pushes the
           // title off a laptop screen.
-          className="flex max-h-[85vh] max-w-3xl flex-col overflow-hidden"
+          className="flex max-h-[92dvh] max-w-3xl flex-col overflow-hidden sm:max-h-[85vh]"
         >
           {/* Negative margin cancels the card's own padding so the detail's
               panels reach the edges, while the title keeps its inset. */}

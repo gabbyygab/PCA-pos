@@ -52,12 +52,15 @@ export function Modal({ title, hint, onClose, children, footer, className }: Mod
     const first = cardRef.current?.querySelector<HTMLElement>(
       'input:not([type="hidden"]), select, textarea, button:not([data-modal-dismiss])'
     )
-    ;(first ?? cardRef.current)?.focus()
+    // On touch, focusing a field would throw the keyboard up over the sheet
+    // before it has been read.
+    const touch = window.matchMedia('(pointer: coarse)').matches
+    ;((touch ? null : first) ?? cardRef.current)?.focus()
   }, [])
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
       role="presentation"
     >
@@ -69,7 +72,9 @@ export function Modal({ title, hint, onClose, children, footer, className }: Mod
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col rounded-xl border border-line-strong bg-surface p-5 shadow-2xl outline-none',
+          // A bottom sheet on a phone, a centred card from `sm` up.
+          'flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col rounded-t-2xl border border-line-strong bg-surface p-5 shadow-2xl outline-none sm:rounded-xl',
+          'pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5',
           'scale-100 opacity-100 transition-[opacity,transform] duration-200',
           '[transition-timing-function:var(--ease-out-strong)] starting:scale-[0.96] starting:opacity-0',
           className

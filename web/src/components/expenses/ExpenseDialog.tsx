@@ -14,6 +14,8 @@ interface ExpenseDialogProps {
   expense: Expense | null
   /** Day the "add" form opens on — whatever day the sheet is showing. */
   defaultDate: string
+  /** A cashier records today only, so there is no day to choose. */
+  lockDate?: boolean
   /** Names already used, offered as one-tap fills so spellings stay consistent. */
   knownNames: string[]
   busy?: boolean
@@ -32,6 +34,7 @@ interface ExpenseDialogProps {
 export function ExpenseDialog({
   expense,
   defaultDate,
+  lockDate,
   knownNames,
   busy,
   onSubmit,
@@ -130,7 +133,7 @@ export function ExpenseDialog({
                 type="button"
                 onClick={() => setName(s)}
                 className={cn(
-                  'rounded-md border border-line bg-surface-2 px-2 py-1 text-[11px] text-muted',
+                  'rounded-md border border-line bg-surface-2 px-2 py-1 text-[11px] text-muted pointer-coarse:min-h-11 pointer-coarse:px-3',
                   'transition-colors duration-150 [transition-timing-function:var(--ease-out-strong)]',
                   'hover:border-line-strong hover:text-chalk'
                 )}
@@ -141,12 +144,12 @@ export function ExpenseDialog({
           </div>
         ) : null}
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Field
             label="Amount"
             htmlFor="expense-amount"
             required
-            className="flex-1"
+            className="min-w-[8rem] flex-1"
             error={tried && !amountValid ? 'Enter an amount above zero.' : undefined}
           >
             <Input
@@ -164,6 +167,7 @@ export function ExpenseDialog({
             />
           </Field>
 
+          {lockDate ? null : (
           <Field label="Date spent" htmlFor="expense-date" required className="w-[9.5rem]">
             {/*
              * A native date input, as in Reports: the field is ours to style
@@ -185,6 +189,7 @@ export function ExpenseDialog({
               )}
             />
           </Field>
+          )}
         </div>
 
         <Field

@@ -43,6 +43,9 @@ import {
   type VehicleSizeRow,
 } from '@shared/lib/domain'
 
+/** 44px fields on touch; the inner input fills the shell so all of it focuses. */
+const TOUCH_INPUT = 'pointer-coarse:h-11 [&>input]:h-full'
+
 export function SettingsTab() {
   const { data: catalog, isLoading } = useCatalog()
   const { data: allSizes } = useVehicleSizes()
@@ -95,8 +98,8 @@ export function SettingsTab() {
   }, [catalog, needle])
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-line px-6 pb-0 pt-5">
+    <div className="flex h-full flex-col overflow-hidden pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
+      <header className="border-b border-line px-4 pb-0 pt-5 md:px-6">
         <SlashRule className="mb-3" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -130,8 +133,8 @@ export function SettingsTab() {
             placeholder="Search services or inclusions…"
             aria-label="Search services"
             className={cn(
-              'h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-8 text-sm text-chalk',
-              'placeholder:text-faint focus:border-red focus:outline-none',
+              'h-9 pointer-coarse:h-11 w-full rounded-lg border border-line bg-surface pl-9 pr-8 text-sm text-chalk',
+              'pointer-coarse:pr-12 placeholder:text-faint focus:border-red focus:outline-none',
               'transition-colors duration-150'
             )}
           />
@@ -140,7 +143,7 @@ export function SettingsTab() {
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-faint hover:text-chalk"
+              className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center justify-center rounded p-1 text-faint hover:text-chalk pointer-coarse:right-0"
             >
               <X size={13} />
             </button>
@@ -178,7 +181,7 @@ export function SettingsTab() {
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
         {isLoading ? (
           <CatalogSkeleton />
         ) : needle && visibleServices.length === 0 ? (
@@ -255,7 +258,7 @@ function CategorySection({
   return (
     <section>
       <div className="mb-3 flex items-center justify-between gap-4">
-        <div className="flex items-baseline gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
           <h2 className="board-head text-lg text-chalk">{CATEGORY_LABELS[category]}</h2>
           <span className="text-[11px] text-faint">
             {DEFAULT_COMMISSION_BP[category] / 100}% default commission
@@ -392,6 +395,7 @@ function ServiceEditor({
     <>
       <Panel className={cn(!service.is_active && 'opacity-55')}>
         <PanelHeader
+          className="flex-wrap"
           title={service.name}
           hint={[
             service.is_open_price ? 'Open price' : `${pricedSizes.length} of ${allSizes.length} sizes`,
@@ -423,7 +427,7 @@ function ServiceEditor({
                     : `Delete ${service.name}`
                 }
                 className={cn(
-                  'rounded-md p-1.5 text-faint transition-colors duration-150',
+                  'flex items-center justify-center rounded-md p-1.5 text-faint transition-colors duration-150',
                   'hover:bg-red/10 hover:text-red'
                 )}
               >
@@ -442,15 +446,16 @@ function ServiceEditor({
               <CommissionField service={service} onSave={saveRate} />
             </div>
           ) : (
-            <div className="flex flex-wrap items-start gap-2.5">
+            <div className="grid grid-cols-2 items-start gap-2.5 md:flex md:flex-wrap">
               {pricedSizes.map((size) => (
                 <div key={size.id} className="group relative">
                   <Field
                     label={size.label}
                     hint={size.description ?? undefined}
-                    className="w-[6.75rem]"
+                    className="md:w-[6.75rem]"
                   >
                     <Input
+                      className={TOUCH_INPUT}
                       size="sm"
                       numeric
                       prefix="₱"
@@ -473,10 +478,16 @@ function ServiceEditor({
                       'absolute -right-1 -top-1 rounded-full border border-line bg-surface-2 p-0.5',
                       'text-faint opacity-0 transition-opacity duration-150',
                       'hover:border-red/40 hover:text-red',
-                      'group-hover:opacity-100 focus-visible:opacity-100'
+                      'group-hover:opacity-100 focus-visible:opacity-100',
+                      // No hover on touch, and a corner badge would sit over the
+                      // price field, so it becomes its own button underneath.
+                      'pointer-coarse:static pointer-coarse:mt-1.5 pointer-coarse:flex pointer-coarse:w-full',
+                      'pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:gap-1.5',
+                      'pointer-coarse:rounded-lg pointer-coarse:text-[11px] pointer-coarse:opacity-100'
                     )}
                   >
                     <X size={11} />
+                    <span className="hidden pointer-coarse:inline">Remove</span>
                   </button>
                 </div>
               ))}
@@ -487,7 +498,7 @@ function ServiceEditor({
                   onClick={() => addSize(size.id)}
                   title={`Offer ${service.name} at ${size.label}`}
                   className={cn(
-                    'mt-[1.15rem] flex h-9 w-[6.75rem] items-center justify-center gap-1.5 rounded-lg',
+                    'mt-[1.15rem] flex h-9 pointer-coarse:h-11 w-full md:w-[6.75rem] items-center justify-center gap-1.5 rounded-lg',
                     'border border-dashed border-line text-[11px] text-faint',
                     'transition-colors duration-150 hover:border-line-strong hover:text-muted'
                   )}
@@ -504,7 +515,7 @@ function ServiceEditor({
                 onClick={onManageSizes}
                 title={`Add a new ${VEHICLE_CLASS_LABELS[service.vehicle_class].toLowerCase()} size`}
                 className={cn(
-                  'mt-[1.15rem] flex h-9 items-center justify-center gap-1.5 rounded-lg px-3',
+                  'mt-[1.15rem] flex h-9 pointer-coarse:h-11 items-center justify-center gap-1.5 rounded-lg px-3',
                   'border border-dashed border-line/60 text-[11px] text-faint',
                   'transition-colors duration-150 hover:border-red/40 hover:text-red'
                 )}
@@ -513,7 +524,7 @@ function ServiceEditor({
                 New size
               </button>
 
-              <div className="ml-auto">
+              <div className="md:ml-auto">
                 <CommissionField service={service} onSave={saveRate} />
               </div>
             </div>
@@ -570,6 +581,7 @@ function CommissionField({
   return (
     <Field label="Commission" className="w-[6.75rem]">
       <Input
+        className={TOUCH_INPUT}
         size="sm"
         numeric
         suffix="%"
@@ -705,7 +717,7 @@ function InclusionPickerDialog({
       {isLoading ? (
         <ListSkeleton rows={8} label="Loading inclusions" />
       ) : (
-        <div className="mt-4 grid max-h-[19rem] grid-cols-2 gap-1 overflow-y-auto pr-1">
+        <div className="mt-4 grid max-h-[19rem] grid-cols-2 gap-1 overflow-y-auto pr-1 max-sm:max-h-none">
           {labels.map((label) => {
             const on = selected.includes(label)
             return (
@@ -739,6 +751,7 @@ function InclusionPickerDialog({
 
       <div className="mt-3 flex gap-2 border-t border-line pt-3">
         <Input
+          className={TOUCH_INPUT}
           size="sm"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -810,12 +823,13 @@ function InclusionCatalogDialog({ onClose }: { onClose: () => void }) {
       {isLoading ? (
         <ListSkeleton rows={8} label="Loading the inclusion catalog" />
       ) : (
-        <ul className="mt-4 flex max-h-[19rem] flex-col gap-1 overflow-y-auto pr-1">
+        <ul className="mt-4 flex max-h-[19rem] flex-col gap-1 overflow-y-auto pr-1 max-sm:max-h-none">
           {(options ?? []).map((option) => {
             const uses = usedBy[option.label] ?? 0
             return (
               <li key={option.id} className="flex items-center gap-2">
                 <Input
+                  className={TOUCH_INPUT}
                   size="sm"
                   defaultValue={option.label}
                   key={option.label}
@@ -841,7 +855,7 @@ function InclusionCatalogDialog({ onClose }: { onClose: () => void }) {
                       ? `Removes it from the list; the ${uses} package${uses === 1 ? '' : 's'} already using it keep it`
                       : `Remove ${option.label}`
                   }
-                  className="shrink-0 rounded-md p-1.5 text-faint transition-colors duration-150 hover:bg-red/10 hover:text-red"
+                  className="flex shrink-0 items-center justify-center rounded-md p-1.5 text-faint transition-colors duration-150 hover:bg-red/10 hover:text-red"
                 >
                   <Trash2 size={13} />
                 </button>
@@ -853,6 +867,7 @@ function InclusionCatalogDialog({ onClose }: { onClose: () => void }) {
 
       <div className="mt-3 flex gap-2 border-t border-line pt-3">
         <Input
+          className={TOUCH_INPUT}
           size="sm"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -926,6 +941,7 @@ function RenameServiceDialog({
     >
       <Field label="Name" htmlFor="rename-service" className="mt-4">
         <Input
+          className={TOUCH_INPUT}
           id="rename-service"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -1011,6 +1027,7 @@ function NewServiceDialog({
     >
       <Field label="Name" htmlFor="new-service-name" className="mt-4">
         <Input
+          className={TOUCH_INPUT}
           id="new-service-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -1024,7 +1041,7 @@ function NewServiceDialog({
         />
       </Field>
 
-      <label className="mt-3 flex items-start gap-2 text-xs text-muted">
+      <label className="mt-3 flex items-start gap-2 text-xs text-muted pointer-coarse:min-h-11">
         <input
           type="checkbox"
           checked={openPrice}
@@ -1151,12 +1168,15 @@ function SizeCatalogDialog({
       {isLoading ? (
         <ListSkeleton rows={5} label="Loading the size scale" />
       ) : (
-        <ul className="mt-4 flex max-h-[19rem] flex-col gap-1.5 overflow-y-auto pr-1">
+        <ul className="mt-4 flex max-h-[19rem] flex-col gap-1.5 overflow-y-auto pr-1 max-sm:max-h-none">
           {scale.map((size, i) => {
             const sold = usage?.[size.label.trim().toLowerCase()] ?? 0
             return (
-              <li key={size.id} className="flex items-center gap-2">
-                <div className="flex shrink-0 flex-col">
+              <li
+                key={size.id}
+                className="flex flex-wrap items-center gap-2 border-b border-line pb-2 sm:flex-nowrap sm:border-0 sm:pb-0"
+              >
+                <div className="flex shrink-0 sm:flex-col">
                   <button
                     onClick={() => move(i, -1)}
                     disabled={i === 0}
@@ -1177,7 +1197,7 @@ function SizeCatalogDialog({
 
                 <Input
                   size="sm"
-                  className="w-24 shrink-0"
+                  className={cn(TOUCH_INPUT, 'flex-1 sm:w-24 sm:flex-none')}
                   defaultValue={size.label}
                   key={`label-${size.id}-${size.label}`}
                   onBlur={(e) => {
@@ -1193,6 +1213,7 @@ function SizeCatalogDialog({
                 />
 
                 <Input
+                  className={cn(TOUCH_INPUT, 'order-last sm:order-none')}
                   size="sm"
                   defaultValue={size.description ?? ''}
                   key={`desc-${size.id}-${size.description}`}
@@ -1246,10 +1267,10 @@ function SizeCatalogDialog({
         </ul>
       )}
 
-      <div className="mt-3 flex gap-2 border-t border-line pt-3">
+      <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3 sm:flex-nowrap">
         <Input
           size="sm"
-          className="w-24 shrink-0"
+          className={cn(TOUCH_INPUT, 'flex-1 sm:w-24 sm:flex-none')}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           onKeyDown={(e) => {
@@ -1262,6 +1283,7 @@ function SizeCatalogDialog({
           aria-label="New size name"
         />
         <Input
+          className={cn(TOUCH_INPUT, 'order-last sm:order-none')}
           size="sm"
           value={description}
           onChange={(e) => setDescription(e.target.value)}

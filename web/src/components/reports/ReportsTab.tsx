@@ -106,18 +106,18 @@ export function ReportsTab() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-line px-6 pb-4 pt-5">
+    <div className="flex h-full flex-col overflow-hidden max-md:overflow-y-auto">
+      <header className="border-b border-line px-6 pb-4 pt-5 max-md:px-4">
         <SlashRule className="mb-3" />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="board-head text-2xl text-chalk">Reports</h1>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {RANGES.map((r) => (
               <button
                 key={r.id}
                 onClick={() => setRange(r.id)}
                 className={cn(
-                  'rounded-lg border px-3 py-1.5 text-xs font-semibold',
+                  'rounded-lg border px-3 py-1.5 text-xs font-semibold pointer-coarse:py-2.5',
                   'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                   'active:scale-[0.97]',
                   range === r.id
@@ -131,7 +131,7 @@ export function ReportsTab() {
             <Button
               size="sm"
               variant="primary"
-              className="ml-2"
+              className="ml-2 max-md:ml-0"
               onClick={onExport}
               disabled={!data || isLoading}
             >
@@ -182,7 +182,7 @@ export function ReportsTab() {
                 key={method}
                 onClick={() => setFilters((f) => ({ ...f, payment: method }))}
                 className={cn(
-                  'rounded-lg border px-3 py-1.5 text-xs font-semibold',
+                  'rounded-lg border px-3 py-1.5 text-xs font-semibold pointer-coarse:py-2.5',
                   'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                   'active:scale-[0.97]',
                   filters.payment === method
@@ -202,7 +202,7 @@ export function ReportsTab() {
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-md:flex-none max-md:overflow-visible max-md:px-4">
         <TodayBand data={todayData} />
 
         {rangeError ? (
@@ -234,7 +234,7 @@ export function ReportsTab() {
             </div>
 
             {/* Money first — what the shop earned and kept. */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3 max-md:grid-cols-2 max-md:[&>*:last-child:nth-child(odd)]:col-span-2">
               <Stat
                 label="Gross sales"
                 value={formatPeso(data.grossCentavos)}
@@ -251,7 +251,7 @@ export function ReportsTab() {
             {/* Then the shop floor — what was actually driven in and worked on.
                 Split from the money row because the owner reads these to answer
                 a different question: how busy were we, and is anything stuck. */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3 max-md:grid-cols-2 max-md:[&>*:last-child:nth-child(odd)]:col-span-2">
               <Stat
                 label="Vehicles served"
                 value={String(data.salesCount)}
@@ -339,7 +339,7 @@ export function ReportsTab() {
               </div>
             </Panel>
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 [&>*]:min-w-0">
               <Panel>
                 <PanelHeader title="Best performing services" />
                 <div className="h-72 px-2 py-4">
@@ -408,6 +408,7 @@ export function ReportsTab() {
               {data.byEmployee.length === 0 ? (
                 <p className="px-4 py-6 text-sm text-faint">No sales in this range.</p>
               ) : (
+                <div className="overflow-x-auto" role="region" aria-label="Employee productivity" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-line text-left">
@@ -420,18 +421,19 @@ export function ReportsTab() {
                   <tbody className="divide-y divide-line">
                     {data.byEmployee.map((e) => (
                       <tr key={e.name} className="transition-colors duration-150 hover:bg-surface-2">
-                        <td className="px-4 py-3 font-semibold text-chalk">{e.name}</td>
-                        <td className="tnum px-4 py-3 text-right text-muted">{e.salesCount}</td>
-                        <td className="tnum px-4 py-3 text-right text-muted">
+                        <td className="px-4 py-3 max-md:px-2 font-semibold text-chalk">{e.name}</td>
+                        <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">{e.salesCount}</td>
+                        <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">
                           {formatPeso(e.grossCentavos)}
                         </td>
-                        <td className="tnum px-4 py-3 text-right font-bold text-red">
+                        <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-red">
                           {formatPeso(e.commissionCentavos)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </Panel>
 
@@ -443,6 +445,7 @@ export function ReportsTab() {
               {data.byPayment.length === 0 ? (
                 <p className="px-4 py-6 text-sm text-faint">No sales in this range.</p>
               ) : (
+                <div className="overflow-x-auto" role="region" aria-label="Sales by payment method" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-line text-left">
@@ -479,16 +482,16 @@ export function ReportsTab() {
                             active && 'bg-red/8'
                           )}
                         >
-                          <td className="px-4 py-3 font-semibold text-chalk">
+                          <td className="px-4 py-3 max-md:px-2 font-semibold text-chalk">
                             {PAYMENT_LABELS[row.method]}
                           </td>
-                          <td className="tnum px-4 py-3 text-right text-muted">
+                          <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">
                             {row.salesCount}
                           </td>
-                          <td className="tnum px-4 py-3 text-right text-muted">
+                          <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">
                             {total ? `${((row.grossCentavos / total) * 100).toFixed(1)}%` : '—'}
                           </td>
-                          <td className="tnum px-4 py-3 text-right font-bold text-red">
+                          <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-red">
                             {formatPeso(row.grossCentavos)}
                           </td>
                         </tr>
@@ -496,6 +499,7 @@ export function ReportsTab() {
                     })}
                   </tbody>
                 </table>
+                </div>
               )}
             </Panel>
 
@@ -510,6 +514,7 @@ export function ReportsTab() {
                   repairs in the Expenses tab.
                 </p>
               ) : (
+                <div className="overflow-x-auto" role="region" aria-label="Expenses" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-line text-left">
@@ -522,14 +527,14 @@ export function ReportsTab() {
                   <tbody className="divide-y divide-line">
                     {data.byExpense.map((e) => (
                       <tr key={e.name} className="transition-colors duration-150 hover:bg-surface-2">
-                        <td className="px-4 py-3 font-semibold text-chalk">{e.name}</td>
-                        <td className="tnum px-4 py-3 text-right text-muted">{e.count}</td>
-                        <td className="tnum px-4 py-3 text-right text-muted">
+                        <td className="px-4 py-3 max-md:px-2 font-semibold text-chalk">{e.name}</td>
+                        <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">{e.count}</td>
+                        <td className="tnum px-4 py-3 max-md:px-2 text-right text-muted">
                           {data.grossCentavos
                             ? `${((e.amountCentavos / data.grossCentavos) * 100).toFixed(1)}%`
                             : '—'}
                         </td>
-                        <td className="tnum px-4 py-3 text-right font-bold text-red">
+                        <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-red">
                           {formatPeso(e.amountCentavos)}
                         </td>
                       </tr>
@@ -537,15 +542,16 @@ export function ReportsTab() {
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-line-strong">
-                      <td className="board-label px-4 py-3 text-[10px] text-faint">Total</td>
+                      <td className="board-label px-4 py-3 max-md:px-2 text-[10px] text-faint">Total</td>
                       <td />
                       <td />
-                      <td className="tnum px-4 py-3 text-right font-bold text-chalk">
+                      <td className="tnum px-4 py-3 max-md:px-2 text-right font-bold text-chalk">
                         {formatPeso(data.expenseCentavos)}
                       </td>
                     </tr>
                   </tfoot>
                 </table>
+                </div>
               )}
             </Panel>
           </div>
@@ -588,7 +594,7 @@ const TOOLTIP_STYLE = {
 function TodayBand({ data }: { data: ReportData | undefined }) {
   return (
     <div className="mb-4 overflow-hidden rounded-xl border border-line bg-surface">
-      <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-4 py-2">
         <span className="h-3 w-[3px] rounded-r bg-red" aria-hidden />
         <h2 className="board-label text-[11px] text-chalk">Today</h2>
         <span className="text-[11px] text-faint">
@@ -679,14 +685,14 @@ function Stat({
   tone?: 'warn' | 'danger'
 }) {
   return (
-    <Panel className="px-4 py-3">
+    <Panel className="min-w-0 px-4 py-3 max-md:px-3">
       <div className="flex items-center gap-1.5">
         {Icon ? <Icon size={11} className="shrink-0 text-faint" /> : null}
         <p className="board-label truncate text-[10px] text-faint">{label}</p>
       </div>
       <p
         className={cn(
-          'tnum mt-1 text-xl font-extrabold',
+          'tnum mt-1 text-xl font-extrabold max-md:text-lg max-md:break-words',
           accent
             ? 'text-red'
             : tone === 'warn'
@@ -698,13 +704,13 @@ function Stat({
       >
         {value}
       </p>
-      {sub ? <p className="mt-0.5 truncate text-[11px] text-faint">{sub}</p> : null}
+      {sub ? <p className="mt-0.5 truncate text-[11px] text-faint max-md:whitespace-normal">{sub}</p> : null}
     </Panel>
   )
 }
 
 function Th({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <th className={`board-label px-4 py-2.5 text-[10px] text-faint ${className}`}>{children}</th>
+    <th className={`board-label px-4 py-2.5 text-[10px] text-faint max-md:px-2 ${className}`}>{children}</th>
   )
 }

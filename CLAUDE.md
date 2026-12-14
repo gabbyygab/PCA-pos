@@ -10,13 +10,22 @@ Two clients, one Supabase Postgres database:
 
 | Client | Status | Users | Purpose |
 | --- | --- | --- | --- |
-| `web/` | scaffolded, being built now | Owner / admin | Desktop app (Tauri): POS, payroll, reports, service & price management |
+| `web/` | built | Owner and cashier | Website (and Tauri desktop app): responsive; POS, payroll, reports, service & price management |
 | `mobile/` | built: POS + service record + expenses | Cashiers | Expo app: ring up sales, mark work done/refunded, record the day's costs; no reports |
 
-The desktop app is **not deployed to a public host**. It ships as a native
-Tauri app: Next.js is statically exported (`output: 'export'`) and the bundle is
-loaded from disk by the OS webview, so there is no Node server at runtime — only
-`next dev` on localhost:3000 during development.
+`web/` is a static export (`output: 'export'`), so the same build serves as a
+public website (any static host) and as the Tauri desktop bundle. There is no
+Node server at runtime either way. The two `NEXT_PUBLIC_SUPABASE_*` variables
+are inlined at build time, so the host must have them set when it builds.
+
+Both accounts sign in on the website. A cashier sees only POS, Services and
+Expenses (today's sheet, add only), matching the phone app; RLS remains the real
+boundary. Because RLS treats any signed-in non-owner as a cashier, **public
+sign-ups must stay disabled** in Supabase Auth.
+
+Layout: from `md` up there is a sidebar; below it, a bottom tab bar (the owner's
+extra tabs sit under "More"). The POS cart is a sidebar from `lg` up and a
+bottom sheet below. The POS stays mounted across tab switches so a cart survives.
 
 The database is hosted Supabase, so data is reachable online and the future
 mobile app reads the same tables. Both clients are therefore online-only; a

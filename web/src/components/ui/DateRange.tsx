@@ -109,7 +109,7 @@ export function DateField({
  */
 export function QuickSpans({ onPick }: { onPick: (range: ReportDateRange) => void }) {
   return (
-    <div className="flex gap-1.5 pb-0.5">
+    <div className="flex flex-wrap gap-1.5 pb-0.5">
       {QUICK_SPANS.map((span) => (
         <button
           key={span.label}

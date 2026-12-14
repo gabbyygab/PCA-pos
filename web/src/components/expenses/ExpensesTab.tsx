@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarRange, Pencil, Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useSession } from '@/lib/auth/session'
 import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/Modal'
 import { Panel, PanelHeader, SlashRule } from '@/components/ui/Panel'
@@ -66,9 +67,22 @@ const PRESETS: { id: string; label: string; build: () => ExpenseRange }[] = [
   },
 ]
 
+/**
+ * The day RLS calls "today" for a cashier, whatever timezone the browser is in.
+ * `en-CA` formats as `YYYY-MM-DD`.
+ */
+function manilaToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date())
+}
+
 export function ExpensesTab() {
+  const { isOwner } = useSession()
   const [presetId, setPresetId] = useState('month')
-  const [range, setRange] = useState<ExpenseRange>(() => PRESETS[2].build())
+  const [ownerRange, setRange] = useState<ExpenseRange>(() => PRESETS[2].build())
+  // A cashier gets the working sheet for today only, as in the phone app: RLS
+  // returns nothing older, and update/delete are owner-only.
+  const todayKey = manilaToday()
+  const range = isOwner ? ownerRange : { from: todayKey, to: todayKey }
   /* null = closed; an Expense = editing it; 'new' = the add form. */
   const [editing, setEditing] = useState<Expense | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Expense | null>(null)
@@ -109,7 +123,7 @@ export function ExpensesTab() {
     const from = new Date(`${range.from}T00:00:00`)
     const to = new Date(`${range.to}T00:00:00`)
     return Math.max(0, Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1)
-  }, [range, rangeError])
+  }, [range.from, range.to, rangeError])
 
   function applyPreset(preset: (typeof PRESETS)[number]) {
     setPresetId(preset.id)
@@ -126,7 +140,7 @@ export function ExpensesTab() {
     if (!target) return
     try {
       if (target === 'new') {
-        await create.mutateAsync(input)
+        await create.mutateAsync(isOwner ? input : { ...input, spentOn: manilaToday() })
         toast({
           message: `${input.name.trim()} recorded`,
           detail: `${formatPeso(input.amountCentavos)} deducted from that day’s gross.`,
@@ -163,23 +177,26 @@ export function ExpensesTab() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-line px-6 pb-4 pt-5">
+    // On a phone the whole tab scrolls, so the header cannot crowd out the sheet.
+    <div className="flex h-full flex-col overflow-y-auto md:overflow-hidden">
+      <header className="shrink-0 border-b border-line px-4 pb-4 pt-5 sm:px-6">
         <SlashRule className="mb-3" />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="board-head text-2xl text-chalk">Expenses</h1>
             <p className="mt-1 text-xs text-muted">
-              What the shop spent to run the day. Deducted from gross to give net sales in Reports.
+              {isOwner
+                ? 'What the shop spent to run the day. Deducted from gross to give net sales in Reports.'
+                : 'What was spent today. Tell the owner if something was typed wrong.'}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
-            {PRESETS.map((preset) => (
+          <div className="flex w-full flex-wrap items-center gap-1.5 md:w-auto">
+            {(isOwner ? PRESETS : []).map((preset) => (
               <button
                 key={preset.id}
                 onClick={() => applyPreset(preset)}
                 className={cn(
-                  'rounded-lg border px-3 py-1.5 text-xs font-semibold',
+                  'rounded-lg border px-3 py-1.5 text-xs font-semibold pointer-coarse:min-h-11',
                   'transition-[transform,background-color,border-color,color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
                   'active:scale-[0.97]',
                   presetId === preset.id
@@ -190,13 +207,19 @@ export function ExpensesTab() {
                 {preset.label}
               </button>
             ))}
-            <Button size="sm" variant="primary" className="ml-2" onClick={() => setEditing('new')}>
+            <Button
+              size="sm"
+              variant="primary"
+              className="w-full pointer-coarse:h-11 sm:ml-2 sm:w-auto"
+              onClick={() => setEditing('new')}
+            >
               <Plus size={14} />
               Add expense
             </Button>
           </div>
         </div>
 
+        {isOwner ? (
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <DateField
             id="expense-from"
@@ -221,27 +244,30 @@ export function ExpensesTab() {
             </p>
           )}
         </div>
+        ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div className="shrink-0 px-4 py-4 sm:px-6 sm:py-5 md:min-h-0 md:flex-1 md:shrink md:overflow-y-auto">
         <div className="mx-auto max-w-4xl">
           {rangeError ? (
             <p className="text-sm text-muted">Pick a valid date range to see the sheet.</p>
           ) : (
             <>
               <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
-                <Stat label="Total spent" value={formatPeso(total)} accent />
+                <Stat label={isOwner ? 'Total spent' : 'Spent today'} value={formatPeso(total)} accent />
                 <Stat label="Entries" value={String(rows.length)} />
-                <Stat
-                  label="Average per day"
-                  value={formatPeso(spanDays ? Math.round(total / spanDays) : 0)}
-                />
+                {isOwner ? (
+                  <Stat
+                    label="Average per day"
+                    value={formatPeso(spanDays ? Math.round(total / spanDays) : 0)}
+                  />
+                ) : null}
               </div>
 
               <Panel>
                 <PanelHeader
                   title="Expense sheet"
-                  hint="Grouped by the day the money was spent."
+                  hint={isOwner ? 'Grouped by the day the money was spent.' : 'Today’s entries.'}
                 />
                 {isLoading ? (
                   <TableSkeleton
@@ -251,7 +277,7 @@ export function ExpensesTab() {
                   />
                 ) : byDay.length === 0 ? (
                   <p className="px-4 py-6 text-sm text-faint">
-                    Nothing recorded in this range. Use Add expense to log soap, water,
+                    Nothing recorded {isOwner ? 'in this range' : 'today'}. Use Add expense to log soap, water,
                     electricity, or a repair.
                   </p>
                 ) : (
@@ -273,11 +299,11 @@ export function ExpensesTab() {
                               className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-surface-2"
                             >
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-chalk">
+                                <p className="break-words text-sm font-semibold text-chalk md:truncate">
                                   {expense.name}
                                 </p>
                                 {expense.description ? (
-                                  <p className="mt-0.5 truncate text-[11px] text-faint">
+                                  <p className="mt-0.5 break-words text-[11px] text-faint md:truncate">
                                     {expense.description}
                                   </p>
                                 ) : null}
@@ -285,10 +311,12 @@ export function ExpensesTab() {
                               <span className="tnum shrink-0 text-sm font-bold text-red">
                                 {formatPeso(expense.amount_centavos)}
                               </span>
+                              {isOwner ? (
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <Button
                                   size="sm"
                                   variant="ghost"
+                                  className="pointer-coarse:size-11"
                                   onClick={() => setEditing(expense)}
                                   aria-label={`Edit ${expense.name}`}
                                 >
@@ -297,12 +325,14 @@ export function ExpensesTab() {
                                 <Button
                                   size="sm"
                                   variant="danger"
+                                  className="pointer-coarse:size-11"
                                   onClick={() => setDeleting(expense)}
                                   aria-label={`Delete ${expense.name}`}
                                 >
                                   <Trash2 size={13} />
                                 </Button>
                               </div>
+                              ) : null}
                             </li>
                           ))}
                         </ul>
@@ -322,6 +352,7 @@ export function ExpensesTab() {
           key={editing === 'new' ? 'new' : editing.id}
           expense={editing === 'new' ? null : editing}
           defaultDate={range.to || dayKeyOf(new Date())}
+          lockDate={!isOwner}
           knownNames={knownNames ?? []}
           busy={create.isPending || update.isPending}
           onSubmit={submit}

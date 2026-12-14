@@ -65,9 +65,9 @@ export function FinalizeReviewModal({
       }
     >
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line">
+        <table role="table" className="w-full border-collapse text-sm max-md:block">
+          <thead role="rowgroup" className="max-md:sr-only">
+            <tr role="row" className="border-b border-line">
               <Th className="text-left">Employee</Th>
               <Th className="text-right">Cars</Th>
               <Th className="text-right">Commission</Th>
@@ -76,21 +76,23 @@ export function FinalizeReviewModal({
               <Th className="text-right"> </Th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="max-md:block">
             {rows.map((row) => {
               // A deduction bigger than the week's pay is clipped to zero by
               // netPay. Saying so beats printing a net that ignores the number
               // the owner typed.
               const clipped = isOverDeducted(row.commissionCentavos, row.adjustmentCentavos)
               return (
-                <tr key={row.employeeId} className="border-b border-line/60">
-                  <td className="px-3 py-2.5 font-semibold text-chalk">{row.name}</td>
-                  <td className="tnum px-3 py-2.5 text-right text-faint">{row.salesCount}</td>
-                  <td className="tnum px-3 py-2.5 text-right text-chalk">
+                <tr role="row" key={row.employeeId} className="border-b border-line/60 max-md:block max-md:py-3">
+                  <td role="cell" className="px-3 py-2.5 font-semibold text-chalk max-md:block max-md:px-0 max-md:pb-1 max-md:pt-0">{row.name}</td>
+                  <td role="cell" data-label="Cars" className="tnum px-3 py-2.5 text-right text-faint max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)]">{row.salesCount}</td>
+                  <td role="cell" data-label="Commission" className="tnum px-3 py-2.5 text-right text-chalk max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)]">
                     {formatPeso(row.commissionCentavos)}
                   </td>
                   <td
-                    className={`tnum px-3 py-2.5 text-right ${
+                    role="cell"
+                    data-label="Adjustment"
+                    className={`tnum px-3 py-2.5 text-right max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)] ${
                       row.adjustmentCentavos === 0
                         ? 'text-faint'
                         : row.adjustmentCentavos > 0
@@ -109,11 +111,11 @@ export function FinalizeReviewModal({
                       </span>
                     ) : null}
                   </td>
-                  <td className="tnum px-3 py-2.5 text-right font-extrabold text-chalk">
+                  <td role="cell" data-label="Net pay" className="tnum px-3 py-2.5 text-right font-extrabold text-chalk max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)]">
                     {formatPeso(row.netCentavos)}
                   </td>
-                  <td className="px-3 py-2.5 text-right">
-                    <Button size="sm" variant="ghost" onClick={() => onAdjust(row.employeeId)}>
+                  <td role="cell" className="px-3 py-2.5 text-right max-md:block max-md:px-0 max-md:pb-0">
+                    <Button size="sm" variant="ghost" className="max-md:w-full max-md:border max-md:border-line" onClick={() => onAdjust(row.employeeId)}>
                       {row.adjustmentCentavos < 0 ? <Minus size={13} /> : <Plus size={13} />}
                       Adjust
                     </Button>
@@ -122,23 +124,23 @@ export function FinalizeReviewModal({
               )
             })}
           </tbody>
-          <tfoot>
-            <tr>
-              <td className="board-label px-3 pt-3 text-[10px] text-faint" colSpan={2}>
+          <tfoot role="rowgroup" className="max-md:block">
+            <tr role="row" className="max-md:block">
+              <td role="cell" className="board-label px-3 pt-3 text-[10px] text-faint max-md:block max-md:px-0" colSpan={2}>
                 Total
               </td>
-              <td className="tnum px-3 pt-3 text-right text-chalk">
+              <td role="cell" data-label="Commission" className="tnum px-3 pt-3 text-right text-chalk max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)] max-md:pt-1">
                 {formatPeso(totalCommission)}
               </td>
-              <td className="tnum px-3 pt-3 text-right text-chalk">
+              <td role="cell" data-label="Adjustment" className="tnum px-3 pt-3 text-right text-chalk max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)] max-md:pt-1">
                 {totalAdjustment === 0
                   ? '—'
                   : `${totalAdjustment > 0 ? '+' : '−'}${formatPeso(Math.abs(totalAdjustment))}`}
               </td>
-              <td className="tnum px-3 pt-3 text-right text-lg font-extrabold text-red">
+              <td role="cell" data-label="Net pay" className="tnum px-3 pt-3 text-right text-lg font-extrabold text-red max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)] max-md:items-baseline max-md:pt-1">
                 {formatPeso(totalNet)}
               </td>
-              <td />
+              <td className="max-md:hidden" />
             </tr>
           </tfoot>
         </table>

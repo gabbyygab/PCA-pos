@@ -372,8 +372,8 @@ export function PayrollTab() {
 
   return (
     <>
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-line px-6 pb-4 pt-5">
+    <div className="flex h-full flex-col overflow-hidden max-md:overflow-y-auto">
+      <header className="border-b border-line px-6 pb-4 pt-5 max-md:px-4">
         <SlashRule className="mb-3" />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -487,8 +487,8 @@ export function PayrollTab() {
         ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-md:flex-none max-md:overflow-visible max-md:px-4">
+        <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-3 max-md:grid-cols-2 max-md:[&>*:last-child:nth-child(odd)]:col-span-2">
           <Stat label="Gross sales" value={formatPeso(totalGross)} />
           <Stat label="Total employee cut" value={formatPeso(totalCommission)} accent />
           <Stat label="Employees paid" value={String(rows.length)} />
@@ -496,6 +496,7 @@ export function PayrollTab() {
 
         <Panel>
           <PanelHeader
+            className="max-md:flex-col max-md:items-stretch max-md:gap-2"
             title="Per employee"
             hint={
               finalized
@@ -536,9 +537,9 @@ export function PayrollTab() {
           ) : rows.length === 0 ? (
             <p className="px-4 py-6 text-sm text-faint">No sales recorded this week.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line text-left">
+            <table role="table" className="w-full text-sm max-md:block">
+              <thead role="rowgroup" className="max-md:sr-only">
+                <tr role="row" className="border-b border-line text-left">
                   <Th>Employee</Th>
                   <Th className="text-right">Cars</Th>
                   <Th className="text-right">Gross</Th>
@@ -546,23 +547,24 @@ export function PayrollTab() {
                   <Th className="text-right">Payslip</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody role="rowgroup" className="divide-y divide-line max-md:block">
                 {rows.map((row) => {
                   const employeeDetail = detailsWithAdjustments.find((d) => d.employeeId === row.employeeId)
                   return (
-                    <tr key={row.employeeId} className="transition-colors duration-150 hover:bg-surface-2">
-                      <td className="px-4 py-3 font-semibold text-chalk">{row.name}</td>
-                      <td className="tnum px-4 py-3 text-right text-muted">{row.salesCount}</td>
-                      <td className="tnum px-4 py-3 text-right text-muted">
+                    <tr role="row" key={row.employeeId} className="transition-colors duration-150 hover:bg-surface-2 max-md:block max-md:px-4 max-md:py-3">
+                      <td role="cell" className="px-4 py-3 font-semibold text-chalk max-md:block max-md:px-0 max-md:pb-1 max-md:pt-0">{row.name}</td>
+                      <td role="cell" data-label="Cars" className="tnum px-4 py-3 text-right text-muted max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)]">{row.salesCount}</td>
+                      <td role="cell" data-label="Gross" className="tnum px-4 py-3 text-right text-muted max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)]">
                         {formatPeso(row.grossCentavos)}
                       </td>
-                      <td className="tnum px-4 py-3 text-right font-bold text-red">
+                      <td role="cell" data-label="Cut" className="tnum px-4 py-3 text-right font-bold text-red max-md:flex max-md:justify-between max-md:gap-2 max-md:px-0 max-md:py-0.5 max-md:before:font-normal max-md:before:text-faint max-md:before:content-[attr(data-label)]">
                         {formatPeso(row.commissionCentavos)}
                       </td>
-                      <td className="px-4 py-2 text-right">
+                      <td role="cell" className="px-4 py-2 text-right max-md:block max-md:px-0 max-md:pb-0">
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="max-md:w-full max-md:border max-md:border-line"
                           aria-label={`Download payslip for ${row.name}`}
                           disabled={!employeeDetail}
                           onClick={() =>

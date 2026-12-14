@@ -1,6 +1,7 @@
 'use client'
 
-import { Minus, Plus, Trash2 } from 'lucide-react'
+import { useEffect } from 'react'
+import { Minus, Plus, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
@@ -25,6 +26,9 @@ import {
 import type { Employee } from '@/lib/queries/employees'
 
 interface CartProps {
+  /** Only matters below `lg`, where the cart is a bottom sheet. */
+  open: boolean
+  onClose: () => void
   lines: CartLine[]
   /** The size label as it will be printed on the sale. */
   sizeLabel: string | null
@@ -50,6 +54,8 @@ interface CartProps {
 }
 
 export function Cart({
+  open,
+  onClose,
   lines,
   sizeLabel,
   employees,
@@ -81,25 +87,64 @@ export function Cart({
   const promoOn = hasPromo(discountRateBp)
   const canSubmit = lines.length > 0 && crewSize > 0 && !isSaving
 
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(e: KeyboardEvent) {
+      // A Select or Combobox inside the sheet claims Escape for its own list.
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
   return (
-    <aside className="flex w-[22rem] shrink-0 flex-col border-l border-line bg-surface">
+    <>
+    {open ? (
+      <div
+        className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+        onClick={onClose}
+        role="presentation"
+      />
+    ) : null}
+    <aside
+      aria-label="Current sale"
+      className={cn(
+        'flex w-[22rem] shrink-0 flex-col border-l border-line bg-surface',
+        'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:mx-auto max-lg:max-h-[92dvh] max-lg:w-full max-lg:max-w-lg',
+        'max-lg:rounded-t-2xl max-lg:border-t max-lg:border-line-strong max-lg:pb-[env(safe-area-inset-bottom)]',
+        !open && 'max-lg:hidden'
+      )}
+    >
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="board-label text-[11px] text-muted">
           Current Sale{sizeLabel ? ` · ${sizeLabel}` : ''}
         </h2>
-        {lines.length > 0 ? (
+        <div className="flex items-center gap-2">
+          {lines.length > 0 ? (
+            <button
+              onClick={onClear}
+              className="text-[11px] font-semibold text-faint transition-colors duration-150 hover:text-red pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            >
+              Clear
+            </button>
+          ) : null}
           <button
-            onClick={onClear}
-            className="text-[11px] font-semibold text-faint transition-colors duration-150 hover:text-red"
+            type="button"
+            onClick={onClose}
+            aria-label="Close cart"
+            className="flex size-11 items-center justify-center rounded-md text-faint hover:text-chalk lg:hidden"
           >
-            Clear
+            <X size={18} />
           </button>
-        ) : null}
+        </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* On a phone the lines and the form scroll as one: the form alone is
+          tall enough to squeeze the lines to nothing. */}
+      <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto">
+      <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {lines.length === 0 ? (
-          <div className="flex h-full items-center justify-center px-6 text-center">
+          <div className="flex h-full items-center justify-center px-6 text-center max-lg:py-6">
             <p className="text-sm leading-relaxed text-faint">
               Pick a service to start.
               <br />
@@ -125,7 +170,7 @@ export function Cart({
                   <button
                     onClick={() => onRemove(line.serviceId)}
                     aria-label={`Remove ${line.serviceName}`}
-                    className="mt-0.5 shrink-0 text-faint transition-colors duration-150 hover:text-red"
+                    className="mt-0.5 shrink-0 text-faint transition-colors duration-150 hover:text-red pointer-coarse:-m-2 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -285,17 +330,21 @@ export function Cart({
           </div>
         </dl>
 
-        <Button
-          variant="primary"
-          size="lg"
-          className="mt-3 w-full"
-          disabled={!canSubmit}
-          onClick={onSubmit}
-        >
-          {isSaving ? 'Saving…' : 'Confirm Sale'}
-        </Button>
+        <div className="mt-3 max-lg:sticky max-lg:bottom-0 max-lg:bg-surface max-lg:py-1">
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            disabled={!canSubmit}
+            onClick={onSubmit}
+          >
+            {isSaving ? 'Saving…' : 'Confirm Sale'}
+          </Button>
+        </div>
+      </div>
       </div>
     </aside>
+    </>
   )
 }
 
@@ -313,7 +362,7 @@ function QtyButton({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        'flex size-7 items-center justify-center rounded-md border border-line bg-surface-2 text-muted',
+        'flex size-7 items-center justify-center rounded-md border border-line bg-surface-2 text-muted pointer-coarse:size-11',
         'transition-[transform,color,border-color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
         'hover:border-line-strong hover:text-chalk active:scale-[0.94]'
       )}

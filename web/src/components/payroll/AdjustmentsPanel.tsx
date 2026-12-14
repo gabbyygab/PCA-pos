@@ -48,6 +48,7 @@ export function AdjustmentsPanel({
   return (
     <Panel className="mt-5">
       <PanelHeader
+        className="max-md:flex-col max-md:items-stretch max-md:gap-2"
         title="Manual adjustments"
         hint={
           locked
@@ -55,7 +56,7 @@ export function AdjustmentsPanel({
             : 'Bonuses and deductions on top of the computed cut. Sales are never edited.'
         }
         action={
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 max-md:justify-between">
             {adjustments.length > 0 ? (
               <span className="tnum text-xs font-bold text-chalk">
                 Net {net < 0 ? '−' : '+'}
@@ -98,13 +99,13 @@ export function AdjustmentsPanel({
                   <p className="text-sm font-semibold text-chalk">
                     {nameFor(adjustment.employee_id)}
                   </p>
-                  <p className="truncate text-xs text-muted">{adjustment.reason}</p>
+                  <p className="truncate text-xs text-muted max-md:whitespace-normal">{adjustment.reason}</p>
                   {/*
                    * Authorship is on every row, not hidden behind a hover: the
                    * point of the ledger is that a change to pay is always
                    * attributable after the fact.
                    */}
-                  <p className="mt-0.5 text-[10px] text-faint">
+                  <p className="mt-0.5 break-words text-[10px] text-faint">
                     {adjustment.created_by_email ?? 'Unknown'} ·{' '}
                     {new Date(adjustment.created_at).toLocaleDateString('en-PH', STAMP_FMT)}
                     {adjustment.updated_at !== adjustment.created_at ? ' · edited' : ''}

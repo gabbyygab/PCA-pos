@@ -33,13 +33,13 @@ export function OpenPriceDialog({ serviceName, onCancel, onConfirm }: OpenPriceD
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onCancel}
       role="presentation"
     >
       <div
         // A modal is not anchored to a trigger, so it scales from its centre.
-        className="w-full max-w-sm scale-100 rounded-xl border border-line-strong bg-surface p-5 opacity-100 shadow-2xl transition-[opacity,transform] duration-200 [transition-timing-function:var(--ease-out-strong)] starting:scale-[0.96] starting:opacity-0"
+        className="w-full max-w-sm scale-100 rounded-t-2xl max-sm:max-h-[92dvh] max-sm:overflow-y-auto max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-xl border border-line-strong bg-surface p-5 opacity-100 shadow-2xl transition-[opacity,transform] duration-200 [transition-timing-function:var(--ease-out-strong)] starting:scale-[0.96] starting:opacity-0"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

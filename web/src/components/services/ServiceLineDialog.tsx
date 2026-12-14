@@ -167,7 +167,7 @@ export function ServiceLineDialog({
           {/* `mr-auto` pushes Delete away from Save: the destructive action
               must not sit under the thumb that is aiming for the safe one. */}
           {onDelete ? (
-            <Button variant="danger" onClick={onDelete} disabled={busy} className="mr-auto">
+            <Button variant="danger" onClick={onDelete} disabled={busy} className="mr-auto pointer-coarse:h-11">
               Delete
             </Button>
           ) : null}
@@ -263,7 +263,7 @@ export function ServiceLineDialog({
                 type="button"
                 onClick={() => setStatus(s)}
                 className={cn(
-                  'flex-1 rounded-lg border px-2 py-2 text-[11px] font-semibold',
+                  'flex-1 rounded-lg border px-2 py-2 text-[11px] font-semibold pointer-coarse:min-h-11',
                   'transition-[transform,background-color,border-color,color] duration-150',
                   '[transition-timing-function:var(--ease-out-strong)] active:scale-[0.97]',
                   status === s
@@ -425,7 +425,7 @@ function StepButton({
       disabled={disabled}
       aria-label={label}
       className={cn(
-        'flex size-9 items-center justify-center rounded-md border border-line bg-surface-2 text-muted',
+        'flex size-9 items-center justify-center rounded-md border border-line bg-surface-2 text-muted pointer-coarse:size-11',
         'transition-[transform,color,border-color] duration-150 [transition-timing-function:var(--ease-out-strong)]',
         'hover:border-line-strong hover:text-chalk active:scale-[0.94]',
         'disabled:pointer-events-none disabled:opacity-40'
